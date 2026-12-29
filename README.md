@@ -17,6 +17,10 @@ A Next.js planner for a 9-hours-a-day, 5-days-a-week job. Data is saved in the b
 - `src/lib/dates.ts` holds the calendar facts, adding to a day and moving things between days; `src/lib/scale.ts` keeps short blocks readable in the schedule; `src/components/Sym.tsx` lists the interface icons.
 - `src/lib/buy.ts` keeps the monthly buying list and decides when to remind you; what was not bought moves on to the next month.
 - `src/lib/money.ts` keeps bills, subscriptions, small spending and the monthly budget. A stopped or changed subscription never changes what was already paid.
+- `src/components/Splurge.tsx` is the character stepping in when something is too big for the month (`fit` in `budget.ts` decides).
+- `src/lib/piggy.ts` and `src/components/Piggy.tsx` are the piggy bank: skipped things and days under the daily amount fill it, and he smashes it when the goal is reached.
+- `src/lib/thief.ts` and `src/components/Thief.tsx` are the bedtime thief: he turns up when something would run past bedtime and shows the sleep it costs.
+- `src/lib/budget.ts` works out what is safe to spend today, where the month will end, and which category a payment belongs to.
 - `src/lib/track.ts` checks in when a planned block started and you gave no sign, gets stricter when ignored, and remembers what distracted you. When you stay on it, it cheers instead.
 - `src/lib/review.ts` makes the monthly money review. It is ready on the 1st.
 

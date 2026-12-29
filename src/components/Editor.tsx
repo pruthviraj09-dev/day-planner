@@ -4,33 +4,45 @@ import { clock, span, today, type Block } from '@/lib/time'
 import { bed, blocks, change, setDay, setUI } from '@/lib/store'
 import { isTask, renameSteps, steps } from '@/lib/tasks'
 import { begin, limit, miss, started, tick } from './hooks'
-import { Icon } from './Icon'
+import { Art } from './Art'
 import { Steps } from './Steps'
 import { TimeRange } from './TimeStep'
 import { Sym } from './Sym'
 
+/** The top of an editing window: what it is, when it is, and a way out. */
+export function EditHead({ t, a, z, close }: { t: string; a: number; z: number; close: () => void }) {
+  return <header><Art t={t} /><div><h2 tabIndex={-1}>{t}</h2><p className="soft">{clock(a)} – {clock(z)}{z > a && ` · ${span(z - a)}`}</p></div>
+    <button type="button" className="x" aria-label="Close" onClick={close}><Sym n="x" size={18} /></button></header>
+}
+/** Opens on the title, so no button looks picked before you choose one. */
+export function showEdit(d: HTMLDialogElement | null) { d?.showModal(); d?.querySelector<HTMLElement>('h2')?.focus() }
+
 /** Change one thing in a day. */
 export function Editor({ k, o }: { k: string; o: Block }) {
   const ref = useRef<HTMLDialogElement>(null), [t, setT] = useState(o.t), [[a, z], setR] = useState([o.a, o.z]), [err, setErr] = useState(''), [did, setDid] = useState(o.i ?? '')
-  useEffect(() => { ref.current?.showModal() }, [])
+  useEffect(() => showEdit(ref.current), [])
   const close = () => setUI({ open: null })
   const save = (e: React.FormEvent) => {
     e.preventDefault(); const s = a, f = z
     if (f <= s) return setErr('The end must be after the start.')
-    if (f > bed(k)) return setErr(`That cuts into your 8 hours of sleep. Finish by ${clock(bed(k))}.`)
+    // someone who already chose to stay up late can still rename it
+    if (f > bed(k) && (s !== o.a || f !== o.z)) { if (k >= today()) return setUI({ open: null, thief: { k, id: o.id, t: t.trim() || 'Busy', a: s, z: f, ...(o.x ? { i: did.trim() } : {}) } }); return setErr(`That cuts into your 8 hours of sleep. Finish by ${clock(bed(k))}.`) }
     const name = t.trim() || 'Busy'; close(); change(() => { if (isTask(o)) renameSteps(o.t, name); setDay(k, blocks(k).map(b => b.id === o.id ? { ...b, t: name, a: s, z: f, ...(o.x ? { i: did.trim() || undefined } : {}) } : b)) }, `${name} updated.`)
   }
-  return <dialog ref={ref} onClose={close} onClick={e => { if (e.target === ref.current) close() }}><form onSubmit={save}>
-    <h2 className="with"><Icon t={o.t} size={26} />{o.t}</h2>
-    {started(k, o) && <div className="row" role="group" aria-label="Did you do it?"><button type="button" className="quiet" aria-pressed={!!o.d} onClick={() => tick(k, o.id, !o.d)}><Sym n="done" />Did it</button><button type="button" className="quiet" aria-pressed={!!o.x} onClick={() => { close(); miss(k, o, !o.x) }}><Sym n="miss" />Missed it</button></div>}
-    {o.x && <label>What did you do instead?<input id="e-i" value={did} maxLength={80} placeholder="Stayed late at work" onChange={e => setDid(e.target.value)} /></label>}
-    <label>What<input id="e-t" value={t} maxLength={80} onChange={e => setT(e.target.value)} /></label>
-    <TimeRange a={a} z={z} set={(x, y) => { setR([x, y]); setErr('') }} />
-    {(isTask(o) || steps(o.t).length > 0) && <Steps t={o.t} />}
-    {err && <p className="hot" role="alert">{err}</p>}
-    <div className="row"><button className="main"><Sym n="save" />Save</button>{k === today() && !o.d && !o.x && <button type="button" className="quiet" onClick={() => begin(o)}>Start a {span(limit(o))} timer</button>}
-      <button type="button" className="quiet" onClick={() => setUI({ open: null, ask: { task: { t: o.t, m: o.z - o.a, k: null, start: null, lo: 0, hi: 1440 }, skip: o.id, day: k } })}><Sym n="find" />Find another time</button>
-      <button type="button" className="quiet" onClick={() => { close(); change(() => setDay(k, blocks(k).filter(b => b.id !== o.id)), `${o.t} removed from this day.`) }}><Sym n="bin" />Remove</button>
-      <button type="button" className="quiet" onClick={close}>Close</button></div>
+  const live = k === today() && !o.d && !o.x
+  return <dialog ref={ref} className="edit" aria-label={`Edit ${o.t}`} onClose={close} onClick={e => { if (e.target === ref.current) close() }}><form onSubmit={save}>
+    <EditHead t={t.trim() || 'Busy'} a={a} z={z} close={close} />
+    <div className="ebody">
+      {started(k, o) && <div className="didit" role="group" aria-label="Did you do it?"><button type="button" className="yes" aria-pressed={!!o.d} onClick={() => tick(k, o.id, !o.d)}><Sym n="done" solid={!!o.d} />Did it</button><button type="button" className="no" aria-pressed={!!o.x} onClick={() => { close(); miss(k, o, !o.x) }}><Sym n="miss" solid={!!o.x} />Missed it</button></div>}
+      {o.x && <label>What did you do instead?<input id="e-i" value={did} maxLength={80} placeholder="Stayed late at work" onChange={e => setDid(e.target.value)} /></label>}
+      <label>What<input id="e-t" value={t} maxLength={80} onChange={e => setT(e.target.value)} /></label>
+      <TimeRange a={a} z={z} set={(x, y) => { setR([x, y]); setErr('') }} />
+      {(isTask(o) || steps(o.t).length > 0) && <Steps t={o.t} />}
+      <div className="also">{live && <button type="button" onClick={() => begin(o)}><Sym n="timer" />Start {span(limit(o))} timer</button>}
+        <button type="button" onClick={() => setUI({ open: null, ask: { task: { t: o.t, m: o.z - o.a, k: null, start: null, lo: 0, hi: 1440 }, skip: o.id, day: k } })}><Sym n="find" />Find another time</button></div>
+    </div>
+    <footer>{err && <p className="hot" role="alert">{err}</p>}
+      <button type="button" className="drop" onClick={() => { close(); change(() => setDay(k, blocks(k).filter(b => b.id !== o.id)), `${o.t} removed from this day.`) }}><Sym n="bin" />Remove</button>
+      <button className="main"><Sym n="save" />Save</button></footer>
   </form></dialog>
 }

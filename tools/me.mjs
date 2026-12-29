@@ -22,8 +22,15 @@ async function mood(name) {
   for (let y = 420; y < 700; y++) for (let x = 440; x < 810; x++) { const m = mask[y * N + x] / 255; if (!m) continue; const i = (y * N + x) * 3, j = ((y - dy) * S + x - dx) * 3; for (let c = 0; c < 3; c++) out[i + c] = base[i + c] * (1 - m) + e[j + c] * m }
   return out
 }
+/** Pyjamas: the blue of the tee becomes violet with stars, with its own folds and shadows kept. */
+const PJ = [109, 98, 214], STARS = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${N}" height="${N}"><rect width="100%" height="100%"/>${Array.from({ length: 60 }, (_, i) => { const x = i % 10 * 116 + (i / 10 | 0) % 2 * 58, y = 700 + (i / 10 | 0) * 84; return i % 3 ? `<path transform="translate(${x} ${y}) scale(.42) rotate(${i * 37})" d="M0-40l12 26 28 3-21 19 6 28-25-14-25 14 6-28-21-19 28-3z" fill="#fff"/>` : `<path transform="translate(${x} ${y}) rotate(${i * 23})" d="M6-20a20 20 0 1 0 12 30a16 16 0 1 1-12-30z" fill="#fff"/>` }).join('')}</svg>`)).greyscale().raw().toBuffer()
+function pyjamas(rgb) {
+  for (let y = 680; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 3, [R, G, B] = [rgb[i], rgb[i + 1], rgb[i + 2]]; if (B - R < 28) continue
+    const light = Math.min(1.15, (R + G + B) / 575), st = STARS[y * N + x] / 255 * .9; for (let c = 0; c < 3; c++) rgb[i + c] = Math.min(255, (PJ[c] * (1 - st) + [255, 224, 138][c] * st) * light) }
+  return rgb
+}
 async function bust(name) {
-  const rgb = await mood(name), { data } = await sharp(rgb, { raw: { width: N, height: N, channels: 3 } }).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  const night = name.startsWith('pj:'), face = await mood(night ? name.slice(3) : name), rgb = night ? pyjamas(face) : face, { data } = await sharp(rgb, { raw: { width: N, height: N, channels: 3 } }).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
   const c = cutOut({ data: new Uint8ClampedArray(data), w: N, h: N }), solid = new Uint8Array(c.w * c.h); for (let i = 0; i < solid.length; i++) solid[i] = c.data[i * 4 + 3] > 40 ? 1 : 0
   const { found } = groups(solid, c.w, c.h); let big = 1; found.forEach((f, i) => { if (i && f.n > found[big].n) big = i }); const b = found[big]
   // cutOut trims, so put it back where it was: the body touches the bottom edge and the cap brim is the leftmost part of the head
@@ -43,6 +50,23 @@ const shine = d => `<path d="${d}" fill="none" stroke="#fff" stroke-width="10" s
 const heart = (x, y, s, f, r = 0) => `<path transform="translate(${x} ${y}) rotate(${r}) scale(${s})" d="M0 34C-60-6-40-52-10-40-2-37 0-28 0-28S2-37 10-40C40-52 60-6 0 34z" fill="${f}" stroke="${K}" stroke-width="${11 / s}" stroke-linejoin="round"/>`
 const star = (x, y, s, f) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0-40l12 26 28 3-21 19 6 28-25-14-25 14 6-28-21-19 28-3z" fill="${f}" stroke="${K}" stroke-width="${9 / s}" stroke-linejoin="round"/>`
 const desk = `<rect x="70" y="1054" width="968" height="54" rx="10" fill="#ffb84d" ${o}/>`
+/* Hands with a palm, a thumb and tapered fingers. All outlines go first and all skin after them, so arm, palm and fingers become one shape. */
+const line = (d, w, c) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`
+const skin = (parts, palm) => parts.map(([d, w]) => line(d, w + 20, K)).join('') + `<path d="${palm}" fill="${K}" stroke="${K}" stroke-width="20" stroke-linejoin="round"/>` + parts.map(([d, w]) => line(d, w, SK)).join('') + `<path d="${palm}" fill="${SK}"/>`
+const crease = (d, w = 6) => line(d, w, K), shade = d => `<path d="${d}" fill="${SH}"/>`
+/** Laid flat on something, seen from the back: the wrist is on the left, the fingers point right. */
+const FLAT = skin([['M20-30Q70-46 112-34', 27], ['M24-6Q84-16 130-6', 28], ['M22 18Q78 14 120 22', 27], ['M14 40Q60 42 94 48', 23], ['M-34-26Q-8-66 34-80', 27]], 'M-74-34Q-30-46 24-43L30 50Q-20 58-74 36z')
+  + shade('M-70 22Q-20 44 26 38L22 51Q-24 57-72 36z') + crease('M52-23Q84-31 108-22') + crease('M54 6Q88 0 116 7') + crease('M50 31Q78 30 98 35') + crease('M-22-34Q-8-38 6-52', 5)
+/** Closed around a handle that runs up and down: the fingers come round from the right, the thumb lies over them. */
+const GRIP = skin([['M30-40Q-10-50-36-38', 31], ['M32-10Q-14-18-44-8', 32], ['M32 20Q-12 16-40 22', 31], ['M28 47Q-6 46-30 49', 27]], 'M16-56Q62-56 68-14Q72 34 48 62Q30 68 12 62z')
+  + shade('M56-34Q72 20 47 61L36 64Q56 20 56-34z') + crease('M-46-24Q-20-32 8-28') + crease('M-50 7Q-20 0 10 5') + crease('M-44 35Q-18 31 10 34') + line('M46-48Q22-34-8-24', 46, K) + line('M46-48Q22-34-8-24', 27, SK) + `<path d="M30-62Q62-60 66-24L44-30z" fill="${SK}"/>` + crease('M-14-31Q-8-34-2-32', 5)
+const PJC = '#6d62d6', sleeve = d => arm(d).replaceAll(SK, PJC), cuff = `<rect x="-104" y="-52" width="42" height="106" rx="17" fill="#8379e6" ${o}/>`
+const lay = (x, y, r, sx = 1) => at(x, y, r, `<g transform="scale(1.12)">${FLAT}${cuff}</g>`, sx)
+/** Collar, buttons and a sleep mask, and the pillow he brought along. */
+const NIGHT = `<path d="M470 700C520 790 590 812 640 800L604 880C540 868 470 812 430 726z" fill="#8379e6" ${o}/><path d="M640 800C668 790 684 760 682 728L716 744C722 800 690 850 640 872z" fill="#8379e6" ${o}/>`
+  + `<g transform="rotate(-6 640 372)"><path d="M392 372q-20 6-34 18M866 366q14 2 26 10" fill="none" stroke="${K}" stroke-width="20" stroke-linecap="round"/><path d="M404 352c70-34 380-38 456-8 26 60-6 118-92 118-60 0-70-42-128-42s-74 46-138 46c-88 0-122-52-98-114z" fill="#fdf3df" ${o}/><path d="M470 398q34 30 72 2M722 390q34 30 72 0" ${thin} stroke-width="11"/><path d="M484 414l-10 16M508 420v18M532 414l8 16M738 406l-8 16M760 412v18M782 404l10 16" ${thin}/></g>`
+const PILLOW = `<path d="M262 838c-26-54 26-74 66-54 140-30 330-30 470 0 42-20 92 4 64 56 24 90 22 170 0 250 6 30-10 40-30 40H290c-24 0-34-14-28-40-24-84-24-170 0-252z" fill="#fff" ${o}/><path d="M318 838q30-22 66-24M806 850q22 24 22 66M330 1010q-6-40 0-80" ${thin}/>${star(560, 880, 1.1, '#ffc22e')}`
+const HUG = NIGHT + PILLOW + sleeve('M130 1140C90 1050 170 1010 262 1000') + sleeve('M985 1140C1030 1050 950 1010 858 1000') + lay(372, 990, -6) + lay(748, 990, 6, -1)
 /* ---- scenes: [mood, in front, behind] ---- */
 const SCENE = {
   hi: ['happy', arm('M905 1120C985 1010 975 930 962 850') + open(955, 770, 8)],
@@ -73,6 +97,8 @@ const SCENE = {
   money: ['happy', arm('M170 1120C130 1040 230 1010 320 980') + arm('M940 1120C980 1040 880 1010 790 980') + `<path d="M400 1060v48h64v-40M660 1060v48h64v-40" fill="#f3a0d3" ${o}/><path d="M392 850l-14-70 84 30z" fill="#e57fbd" ${o}/><ellipse cx="560" cy="950" rx="240" ry="146" fill="#f3a0d3" ${o}/><path d="M650 832l60-62 26 96z" fill="#e57fbd" ${o}/><ellipse cx="720" cy="960" rx="62" ry="48" fill="#e57fbd" ${o}/><circle cx="702" cy="960" r="10" fill="${K}"/><circle cx="738" cy="960" r="10" fill="${K}"/><circle cx="640" cy="910" r="15" fill="${K}"/><path d="M488 822q60-16 116 0" ${thin} stroke-width="17"/>${shine('M368 920c10-30 26-46 50-60')}<circle cx="546" cy="742" r="62" fill="#ffc22e" ${o}/>${star(546, 742, .8, '#fdf3df')}` + tips(346, 985, 14) + tips(800, 1052, -8)],
   call: ['smirk', arm('M200 1120C120 1000 250 850 350 760') + at(388, 650, -14, `<rect x="-52" y="-120" width="104" height="236" rx="24" fill="#2b2b33" ${o}/><rect x="-34" y="-98" width="52" height="52" rx="14" fill="#5cbcf0"/>`) + fist(372, 705, -14, -1)],
   music: ['laughing', at(520, 980, -24, `<path d="M150-30h420v60H150z" fill="#8a5a33" ${o}/><path d="M560-52h110l16 20v64l-16 20H560z" fill="#2b2b33" ${o}/><path d="M160-90c-60-50-100 10-150-30s-190-20-200 120 100 170 200 120 100 20 150-30 60-130 0-180z" fill="#2f8fd6" ${o}/><circle cx="50" cy="0" r="56" fill="#14202c" ${o}/><path d="M-90-12h700M-90 12h700" stroke="#fdf3df" stroke-width="5"/><rect x="-110" y="-46" width="26" height="92" rx="8" fill="#2b2b33"/>`) + arm('M930 1120C1080 1040 1040 900 980 850') + tips(940, 800, 60) + arm('M170 1120C160 1060 330 990 440 980') + fist(470, 985, 70)],
+  pjsleepy: ['pj:sleepy', HUG], pjangry: ['pj:angry', HUG], pjhappy: ['pj:happy', HUG],
+  smash: ['laughing', arm('M890 1120C1050 1050 1050 910 1000 800') + at(985, 690, 24, `<rect x="-20" y="-190" width="40" height="330" rx="16" fill="#c98a4b" ${o}/><rect x="-128" y="-270" width="256" height="124" rx="24" fill="#c9d3de" ${o}/><path d="M-84-270v124M84-270v124" ${thin}/>${shine('M-50-244h70')}`) + at(968, 762, 24, `<g transform="scale(1.12)">${GRIP}</g>`)],
   sad: ['sad', ''], shocked: ['shocked', ''], angry: ['angry', ''], sleepy: ['sleepy', ''], happy: ['happy', ''], laughing: ['laughing', ''], adore: ['love', ''], smirk: ['smirk', ''], wink: ['wink', ''], calmface: ['', ''],
 }
 /** A later value wins when a shape sets the same thing twice. */
@@ -100,7 +126,7 @@ async function look(fit) {
   const dir = 'public/me' + (fit ? '/' + fit : ''), size = sizes[fit] = {}, w = WEAR[fit]; mkdirSync(dir, { recursive: true })
   const person = async (m, bare) => { const b = await get(m), me = { input: b.png, left: OX + PX, top: N - b.h }; return w && !bare ? [layer(w.back ?? ''), me, layer(w.front)] : [me] }
   const save = async (name, buf) => { const r = await sharp(await sharp(buf).trim({ background: '#0000', threshold: 1 }).png().toBuffer()).resize({ height: fit ? 420 : 520 }).webp({ quality: fit ? 80 : 86 }).toFile(`${dir}/${name}.webp`); size[name] = [r.width, r.height] }
-  for (const [name, [m, front, back = '', top = '']] of Object.entries(SCENE)) if (!only.length || only.includes(name)) await save(name, await on([layer(back), ...await person(m, w?.not?.includes(name)), layer(front + top)]))
+  for (const [name, [m, front, back = '', top = '']] of Object.entries(SCENE)) if (!only.length || only.includes(name)) await save(name, await on([layer(back), ...await person(m, m.startsWith('pj:') || w?.not?.includes(name)), layer(front + top)]))
   if (!only.length || only.includes('ride')) {
     await save('ride', await cruiser(dir + '/happy.webp'))
   }

@@ -9,6 +9,7 @@ import { Buddy, Me } from './Me'
 import { BuyReminder } from './Buy'
 import { BillReminder, EveningSpend } from './Money'
 import { MonthReady } from './MoneyReview'
+import { SafeChip } from './Budget'
 import { DayRail } from './DayRail'
 import { level, litres, sip } from '@/lib/water'
 import { emoji } from './Icon'
@@ -89,7 +90,7 @@ export function Today() {
       </div>
       <div className="head companion">
         <Buddy key={`buddy-${k}`} id="say" p={pose(k, b, now)} say={message(k, b, now)} />
-        <div className="row"><span>💧 {litres(d)} L</span><span>✓ {done}/{b.length}</span><span>★ {points()} pts</span></div>
+        <div className="row"><span>💧 {litres(d)} L</span><span>✓ {done}/{b.length}</span><span>★ {points()} pts</span><SafeChip /></div>
       </div>
       {isT && <Brief k={k} />}{isT && <BadgeNews />}{isT && <div className="newsrow"><PlanReady /><ComicReady /><StoryReady /><WorkWarn /><WeekReady /><MonthReady /></div>}<div className="newsrow">{isT && <SleepAsk k={k} />}{isT && <LeftAsk />}{isT && <Tidy />}{toTidy() !== k && <CheckIn k={k} b={b} />}{isT && <HonestAsk k={k} />}</div>{isT && <BillReminder />}{isT && <BuyReminder />}{isT && <HonestTip />}
       <Dump /><RepeatAsk /><Suggest />{isT && <Quick key={`quick-${k}`} b={b} />}<Kinds key={`kinds-${k}`} k={k} />
@@ -97,6 +98,7 @@ export function Today() {
         <section className="panel"><div className="head"><h2 className="with"><Ring n={b.length ? done / b.length : 0} />{b.length ? `${done} of ${b.length} done${lost ? `, ${lost} missed` : ''}` : 'Nothing planned'}</h2><span className="soft small">Drag to move, tap to edit</span></div><Timeline key={k} b={b} wake={wake(k)} night={bed(k)} now={isT ? now : -1} onOpen={o => setUI({ open: o.id })} onTick={(o, on) => tick(k, o.id, on)} onMiss={(o, on) => miss(k, o, on)} started={o => started(k, o)} ended={o => ended(k, o)} aim={(o, a, z) => aim(k, o.id, a, z)} onMove={(o, a, z) => {
           const to = aim(k, o.id, a, z)
           if (to) change(() => setDay(k, to.b), `${o.t} is now ${clock(to.a)} to ${clock(to.z)}.`)
+          else if (z > bed(k) && k >= today()) setUI({ thief: { k, id: o.id, t: o.t, a, z } })
           else say(z > bed(k) ? 'That would cut into your 8 hours of sleep.' : 'Something fixed is in the way there. Try a free spot.')
         }} /></section>
         <aside>

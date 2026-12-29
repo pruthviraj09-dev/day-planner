@@ -11,6 +11,8 @@ import { goalsOf } from '@/lib/week'
 import { Landscape } from './Landscape'
 import { LevelCard } from './Levels'
 import { Me } from './Me'
+import { Pig } from './Piggy'
+import { piggy } from '@/lib/piggy'
 import { Art } from './Art'
 
 export function Room() {
@@ -37,6 +39,7 @@ export function Room() {
   })
   const goal = keys.some(k => goalsOf(monday(k)).some(g => day(k).b?.some(b => b.id === g.b && b.d)))
   const seasonOf = (k: string) => Math.floor((date(k).getMonth() + 1) % 12 / 3)
+  const pig = piggy()
   const seasons = ['Snow globe','Blossom','Sunshine','Maple']
   const collection = new Set(keys.filter(recorded).map(seasonOf))
   const season = seasonOf(today())
@@ -58,6 +61,7 @@ export function Room() {
       <div className="window"><Landscape t={new Date().getHours() * 60} scene={prefs().scene} /></div>
       <div className="rug" />
       <div className="desk">{visible('Monitor') && <i />}</div>
+      {pig.on && <div className="roompig"><Pig part={pig.goal ? pig.part : .3} /></div>}
       <div className="cot" data-quilt={visible('Quilt')} />
       <button className="room-buddy" aria-label="Change your character’s pose" onClick={() => {
         const poses: Pose[] = ['coffee', 'hi', 'game', 'music', 'adore', 'sleepy']

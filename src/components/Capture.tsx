@@ -1,23 +1,25 @@
 'use client'
 import { useState } from 'react'
 import { clock, dayName, readTask, span, today, uid, type Task } from '@/lib/time'
-import { change, day, later, patchDay, setLater } from '@/lib/store'
-import { addSpend, money } from '@/lib/money'
+import { change, day, later, patchDay, setLater, setUI } from '@/lib/store'
+import { money } from '@/lib/money'
 import { addBuy, monthOf, nextMonth } from '@/lib/buy'
 import { litres } from '@/lib/water'
 import { learned } from '@/lib/honest'
+import { tooLate } from '@/lib/thief'
 import { suggest } from '@/lib/engine'
 import { Me } from './Me'
 import { FACES, poseFor, type Pose } from '@/lib/me'
 import { readRep, RepForm } from './Repeat'
 import { scheduleOption } from './Tasks'
+import { spendBig } from './Splurge'
 
 function recognize(text: string): { pose: Pose; label: string; save: () => void } | undefined {
   const k = today()
   const expense = text.match(/^spent\s+[$₹€£]?(\d+)\s+(?:on\s+)?(.+)$/i)
   if (expense && Number.isSafeInteger(+expense[1]) && +expense[1] > 0) {
     const [, amount, item] = expense
-    return { pose: 'money', label: 'Log ' + money(+amount) + ' · ' + item, save: () => addSpend(item, +amount, k) }
+    return { pose: 'money', label: 'Log ' + money(+amount) + ' · ' + item, save: () => spendBig(item, +amount, k) }
   }
   const buy = text.match(/^buy\s+(.+?)\s+(this|next) month$/i)
   if (buy) {
@@ -46,6 +48,7 @@ export function Capture({ view, close }: { view: string; close: () => void }) {
   const repeat = text && !action && !once ? readRep(title, view) : null
   const task = once ?? readTask(title, learned)
   const options = text && !action && !repeat ? suggest(task, undefined, view) : []
+  const late = text && !action && !repeat ? tooLate(task, view) : null
   const pose = action?.pose ?? (repeat ? 'plan' : text ? poseFor(task.t) : 'wink')
   return <div className="stack capture">
     <div className="capture-guide" aria-hidden="true">
@@ -59,7 +62,7 @@ export function Capture({ view, close }: { view: string; close: () => void }) {
     : repeat ? <RepForm key={text} d={repeat} close={close} onOnce={setOnce} />
     : <>
       <h2>{task.t} · {span(task.m)}</h2>
-      {task.start != null && !options.some(x => x.k === (task.k ?? view) && x.a === task.start) && <p>That time is unavailable.</p>}
+      {task.start != null && !options.some(x => x.k === (task.k ?? view) && x.a === task.start) && (late ? <button className="main" onClick={() => { close(); setUI({ thief: late }) }}>{clock(late.a)} is past your bedtime. See what it costs</button> : <p>That time is unavailable.</p>)}
       <div className="picks">{options.map(option =>
         <button key={option.k + option.a + option.why} onClick={() => {
           scheduleOption(option, { task, text: once ? task.t : title })

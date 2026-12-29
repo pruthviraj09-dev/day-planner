@@ -5,9 +5,9 @@ import { later, say, setLater, setUI, ui, type Routines } from '@/lib/store'
 import { fit, gap, place, rid, DAY } from '@/lib/routine'
 import { CATS, cat, JOB } from '@/lib/engine'
 import { Art } from './Art'
-import { Icon } from './Icon'
 import { Timeline } from './Timeline'
 import { TimeRange } from './TimeStep'
+import { EditHead, showEdit } from './Editor'
 import { Sym } from './Sym'
 
 const TRAY: [string, number, number][] = [['Workout', 45, 420], ['Breakfast', 20, 480], ['Walk', 20, 1140], ['Cook dinner', 45, 1140], ['Dinner', 30, 1185], ['Family time', 60, 1200], ['TV', 60, 1230], ['Gaming', 60, 1230], ['Read', 30, 1290], ['Study', 60, 1200], ['Meditate', 10, 400], ['Laundry', 30, 660], ['Groceries', 45, 660], ['Call family', 20, 1170], ['Tea break', 15, 960]]
@@ -50,13 +50,12 @@ export function Routine({ tab }: { tab: Tab }) {
 }
 function Edit({ o, close, save, remove }: { o: Block; close: () => void; save: (b: Block) => void; remove: () => void }) {
   const ref = useRef<HTMLDialogElement>(null), [t, setT] = useState(o.t), [[a, z], setR] = useState([o.a, o.z]), [err, setErr] = useState('')
-  useEffect(() => { ref.current?.showModal() }, [])
-  return <dialog ref={ref} onClose={close} onClick={e => { if (e.target === ref.current) close() }}><form onSubmit={e => { e.preventDefault(); if (z <= a) return setErr('The end must be after the start.'); save({ ...o, t: t.trim() || 'Busy', a, z }); close() }}>
-    <h2 className="with"><Icon t={t} size={26} />{t.trim() || 'Busy'}</h2>
-    <label>What<input id="e-t" value={t} maxLength={80} onChange={e => setT(e.target.value)} /></label>
-    <TimeRange a={a} z={z} set={(x, y) => { setR([x, y]); setErr('') }} />
-    {err && <p className="hot" role="alert">{err}</p>}
-    <div className="row"><button className="main"><Sym n="save" />Save</button><button type="button" className="quiet" onClick={() => { remove(); close() }}><Sym n="bin" />Remove</button><button type="button" className="quiet" onClick={close}>Cancel</button></div></form></dialog>
+  useEffect(() => showEdit(ref.current), [])
+  return <dialog ref={ref} className="edit" aria-label={`Edit ${o.t}`} onClose={close} onClick={e => { if (e.target === ref.current) close() }}><form onSubmit={e => { e.preventDefault(); if (z <= a) return setErr('The end must be after the start.'); save({ ...o, t: t.trim() || 'Busy', a, z }); close() }}>
+    <EditHead t={t.trim() || 'Busy'} a={a} z={z} close={close} />
+    <div className="ebody"><label>What<input id="e-t" value={t} maxLength={80} onChange={e => setT(e.target.value)} /></label>
+      <TimeRange a={a} z={z} set={(x, y) => { setR([x, y]); setErr('') }} /></div>
+    <footer>{err && <p className="hot" role="alert">{err}</p>}<button type="button" className="drop" onClick={() => { remove(); close() }}><Sym n="bin" />Remove</button><button className="main"><Sym n="save" />Save</button></footer></form></dialog>
 }
 function Paste({ onUse }: { onUse: (b: Block[]) => void }) {
   const [text, setText] = useState(''), r = readDay(text)

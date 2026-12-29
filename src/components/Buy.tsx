@@ -5,6 +5,7 @@ import { fmt, today } from '@/lib/time'
 import { change, cheer, patchDay, setUI } from '@/lib/store'
 import { addBuy, buyReminder, dropBuy, inMonth, lastDay, monthOf, nextMonth, patchBuy, total, type Buy } from '@/lib/buy'
 import { money } from '@/lib/money'
+import { fit } from '@/lib/budget'
 import { emoji } from './Icon'
 import { Me } from './Me'
 import { Sym } from './Sym'
@@ -18,11 +19,16 @@ const useFind = () => { const r = useRouter(); return (b: Buy) => { setUI({ sel:
 export function BuyList({ m }: { m: string }) {
   const [t, setT] = useState(''), [p, setP] = useState(''), find = useFind(), cur = monthOf(today()), l = inMonth(m), open = l.filter(b => !b.d), sum = total(open), old = m < cur
   if (old && !l.length) return null
-  const add = (e: React.FormEvent) => { e.preventDefault(); if (!t.trim()) return; change(() => addBuy(t, m, Math.round(+p)), `${t.trim()} is on your list for ${name(m)}.`); setT(''); setP('') }
+  const top = open.length && !old ? open.reduce((a, b) => (b.p ?? 0) > (a.p ?? 0) ? b : a) : null, big = top?.p && fit(top.p, m, true).level > 1 ? top.id : null
+  const add = (e: React.FormEvent) => { e.preventDefault(); if (!t.trim()) return; const n = Math.round(+p); setT(''); setP('')
+    if (fit(n, m).level) return setUI({ splurge: { t: t.trim(), p: n, m } })
+    change(() => addBuy(t, m, n), `${t.trim()} is on your list for ${name(m)}.`)
+  }
   return <section className="panel buy"><div className="head"><h2 className="with"><Sym n="buy" size={24} />{old ? `Bought in ${name(m)}` : m === cur ? 'Buy this month' : `Buy in ${name(m)}`}</h2>{l.length > 0 && !old && <span className="soft">{l.length - open.length} of {l.length}</span>}</div>
     {!l.length && <p className="soft">Things you want to get by {fmt(lastDay(m), { day: 'numeric', month: 'long' })}. I will remind you before the month ends.</p>}
     {l.length > 0 && <ul>{l.map(b => <li key={b.id}><label className="check"><input type="checkbox" checked={!!b.d} onChange={() => b.d ? patchBuy(b.id, { d: undefined }) : bought(b)} />
       <span><b className={b.d ? 'got' : ''}>{emoji('buy ' + b.t)} {b.t}</b>{(b.p || b.d || b.m < cur) && <span className="soft">{[b.p && money(b.p), b.d ? `bought ${fmt(b.d, { day: 'numeric', month: 'short' })}` : b.m < cur && `left from ${name(b.m)}`].filter(Boolean).join(', ')}</span>}</span></label>
+      {b.id === big && <button className="toobig" aria-label={`${b.t} is over budget. See what you can do`} onClick={() => setUI({ splurge: { t: b.t, p: b.p!, m, id: b.id } })}><Me p="shocked" /><span>Over budget</span></button>}
       {!b.d && <button className="x" aria-label={`Find a time to buy ${b.t}`} title="Find a time" onClick={() => find(b)}><Sym n="find" size={18} /></button>}
       <button className="x" aria-label={`Remove ${b.t}`} title="Remove" onClick={() => change(() => dropBuy(b.id), 'Removed.')}><Sym n="x" size={18} /></button></li>)}</ul>}
     {sum > 0 && <p className="sum">Still to spend: <b>{money(sum)}</b></p>}

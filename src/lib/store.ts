@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Pose } from './me'
+import type { Late } from './thief'
+import type { Won } from './piggy'
 import { add, date, readDay, sort, uniqueBlocks, SLEEP, today, type Block, type Task } from './time'
 import { carve, onDay } from './engine'
 import type { Basics } from './routine'
@@ -77,6 +79,8 @@ export const ui = {
   /** something that repeats, waiting to be confirmed */ rep: null as (Omit<Rep, 'id'> & { sure?: boolean }) | null,
   sel: today(), ask: null as Ask | null, open: null as string | null, toast: null as { m: string; undo: boolean; ask?: Ask } | null,
   /** asks what was done instead of this missed thing */ instead: null as { k: string; id: string; ask?: Ask } | null,
+  /** something too big for the month, see fit() in budget.ts; `id` when it is on the list already, `spent` when it is paid */ splurge: null as { t: string; p: number; m: string; id?: string; spent?: boolean } | null,
+  /** something that would run past bedtime, see thief.ts */ thief: null as Late | null, /** the piggy bank: about to break, or just broken */ smash: null as 'open' | Won | null,
   focus: false, /** the week being planned */ week: null as string | null, cheer: null as string | null, /** the face that goes with it */ face: 'ok' as Pose, hop: 0, run: load<Run | null>('-run', null), draft: loadDraft(),
   ack: load<string>('-ack', ''),
 }

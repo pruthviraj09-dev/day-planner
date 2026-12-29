@@ -19,6 +19,7 @@ import { addRep, rhythm } from '@/lib/repeat'
 import { balance, costs, leave, takeLeave } from '@/lib/leave'
 import { PlanButton } from './PlanWeek'
 import { learned } from '@/lib/honest'
+import { tooLate } from '@/lib/thief'
 import { Sym } from './Sym'
 
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], monday = (x: string) => add(x, -((date(x).getDay() + 6) % 7))
@@ -99,7 +100,8 @@ function Preview({ k, open }: { k: string; open: Tools['open'] }) {
   const put = (e: React.FormEvent) => {
     e.preventDefault(); if (!text.trim()) return
     const back = readRep(text, k); if (back) { const { sure: _, ...r } = back; change(() => addRep(r), `${r.t}: ${rhythm(r).replace(/^E/, 'e')}. You can change it on the Tasks page.`); return setText('') }
-    const task = readTask(text, learned); let o: ReturnType<typeof addTo> = null; change(() => { o = addTo(k, task, text) }, ''); const at = o as ReturnType<typeof addTo>
+    const task = readTask(text, learned), thief = tooLate(task, k); if (thief) { setText(''); return setUI({ thief }) }
+    let o: ReturnType<typeof addTo> = null; change(() => { o = addTo(k, task, text) }, ''); const at = o as ReturnType<typeof addTo>
     say(at ? `${task.t} is on ${fmt(at.k, { weekday: 'long', day: 'numeric', month: 'short' })} at ${clock(at.a)}.` : `No free time for ${task.t} then. It is on your Tasks page.`, true); setText('')
   }
   const [p, line] = mood(k)

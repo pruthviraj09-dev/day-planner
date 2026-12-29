@@ -19,6 +19,10 @@ import { LevelUp } from './Levels'
 import { PlanWeek } from './PlanWeek'
 import { Guard } from './Guard'
 import { Instead } from './Instead'
+import { Splurge } from './Splurge'
+import { Thief } from './Thief'
+import { Smash } from './Piggy'
+import { piggy, settlePig } from '@/lib/piggy'
 import { poseFor, type Pose } from '@/lib/me'
 import { Me } from './Me'
 import { Sym, type SymName } from './Sym'
@@ -41,6 +45,8 @@ function rewind() {
   ], { duration: 220, easing: 'ease-out' })
 }
 
+/** Once a day he asks whether to break the full piggy bank. */
+const pigFull = () => { const p = piggy(); return p.full && p.seen !== today() }
 function Ready({ children }: { children: React.ReactNode }) {
   useStore(); useTick(20e3)
   const path = usePathname(), t = today(), has = !!plan()
@@ -49,7 +55,7 @@ function Ready({ children }: { children: React.ReactNode }) {
   const [seen, setSeen] = useState(t)
   useEffect(() => { if (has && cloud.ready) roll() }, [t, has, cloud.ready]) // first see what other devices did
   useEffect(() => { if (t !== seen) { if (ui.sel === seen) setUI({ sel: t }); setSeen(t) } }, [t, seen])
-  const v = edition(); useEffect(() => { if (!has || !cloud.ready || cloud.choose) return; const id = setTimeout(() => { wakeBoss(); award() }, 800); return () => clearTimeout(id) }, [v, t, has, cloud.ready, cloud.choose])
+  const v = edition(); useEffect(() => { if (!has || !cloud.ready || cloud.choose) return; const id = setTimeout(() => { wakeBoss(); award(); settlePig() }, 800); return () => clearTimeout(id) }, [v, t, has, cloud.ready, cloud.choose])
   const router = useRouter()
   const toast = ui.toast && <div id="toast" role="status"><span>{ui.toast.m}</span>{ui.toast.ask && <button onClick={() => { setUI({ ask: ui.toast!.ask!, toast: null }); if (location.pathname !== '/') router.push('/') }}>Find a new time</button>}{ui.toast.undo && <button onClick={rewind}>Undo</button>}</div>
   if (!has) return <><Welcome /><AccountWindows />{toast}</>
@@ -58,7 +64,7 @@ function Ready({ children }: { children: React.ReactNode }) {
     <main data-page={path} data-period={period}>{children}</main>
     <RunBar show={path === '/' && ui.sel === t} />
     {ui.focus && <Focus />}
-    {cloud.choose || cloud.recover || cloud.open ? <AccountWindows /> : ui.focus ? null : levelUp() ? <LevelUp /> : <Guard />}
+    {cloud.choose || cloud.recover || cloud.open ? <AccountWindows /> : ui.focus ? null : ui.splurge ? <Splurge key={ui.splurge.t + ui.splurge.p} {...ui.splurge} /> : ui.thief ? <Thief key={ui.thief.t + ui.thief.a} {...ui.thief} /> : ui.smash || pigFull() ? <Smash key="smash" /> : levelUp() ? <LevelUp /> : <Guard />}
     {ui.week && <PlanWeek />}
     {ui.instead && <Instead key={ui.instead.k + ui.instead.id} />}
     {toast}

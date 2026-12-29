@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { clock, type Block } from '@/lib/time'
+import { clock, span, type Block } from '@/lib/time'
 import { cat, CATS } from '@/lib/engine'
 import { ROOM, scale } from '@/lib/scale'
 import { useUnit } from './hooks'
@@ -68,6 +68,7 @@ export function Timeline({ b, wake, night, now = -1, scale: per = 1.3, fresh, on
     el.addEventListener('touchmove', still, { passive: false }); el.addEventListener('contextmenu', menu); addEventListener('keydown', esc)
     return () => { el.removeEventListener('touchmove', still); el.removeEventListener('contextmenu', menu); removeEventListener('keydown', esc); if (g.current) { clearTimeout(g.current.wait); cancelAnimationFrame(g.current.raf); g.current = null } }
   }, [])
+  const slept = Math.max(0, 480 - Math.max(0, Math.max(0, ...b.map(x => x.z)) - night))
   const hours = []; for (let h = from; h < to; h += 60) hours.push(h)
   const held = drag && b.find(o => o.id === drag.id), at = !held || !aim || drag.a === held.a && drag.z === held.z ? drag : aim(held, drag.a, drag.z), fits = !!at, spot = at ?? drag
   return <div ref={line} className={`line ${drag ? 'moving' : ''}`} style={{ height: y(to) + 64 * u }}>
@@ -78,10 +79,10 @@ export function Timeline({ b, wake, night, now = -1, scale: per = 1.3, fresh, on
         onPointerDown={e => down(e, o, false)} onPointerMove={drift} onPointerUp={() => drop(true)} onPointerCancel={() => drop(false)}>
         {onTick && <input type="checkbox" checked={!!o.d} aria-label={`${o.t} done`} onChange={e => onTick(o, e.target.checked)} />}
         {onMiss && (o.x || started?.(o)) && <input type="checkbox" className="no" checked={!!o.x} aria-label={`${o.t} missed`} title="Missed it" onChange={e => onMiss(o, e.target.checked)} />}
-        <Icon t={o.t} size={px < 24 * u ? 13 : px < 54 * u ? 17 : 22} /><button type="button" onClick={e => { if (Date.now() < quiet.current) return; if (!e.detail || (e.nativeEvent as PointerEvent).pointerType !== 'mouse') onOpen(o) }}><b>{o.t}</b><span className="full">{drag?.id === o.id && !fits ? 'No room there' : o.x && o.i && px < 78 * u ? '' : short(m.a, m.z)}</span>{o.x && o.i && <span className="did">Instead: {o.i}</span>}{!(o.x && o.i) && <span className="brief" aria-hidden="true">{drag?.id === o.id && !fits ? 'No room' : clock(m.a)}</span>}</button>
+        <Icon t={o.t} size={px < 24 * u ? 13 : px < 54 * u ? 17 : 22} /><button type="button" onClick={e => { if (Date.now() < quiet.current) return; if (!e.detail || (e.nativeEvent as PointerEvent).pointerType !== 'mouse') onOpen(o) }}><b>{o.t}</b><span className="full">{drag?.id === o.id && !fits ? drag.z > night ? 'Past bedtime' : 'No room there' : o.x && o.i && px < 78 * u ? '' : short(m.a, m.z)}</span>{o.x && o.i && <span className="did">Instead: {o.i}</span>}{!(o.x && o.i) && <span className="brief" aria-hidden="true">{drag?.id === o.id && !fits ? drag.z > night ? 'Bedtime' : 'No room' : clock(m.a)}</span>}</button>
         {!ended?.(o) && <span className="grip" aria-hidden="true" />}<span className="size" aria-hidden="true" onPointerDown={e => down(e, o, true)} />
       </div> })}
-    <div className="blk night" style={{ top: y(to) + 4, height: 56 * u }}><b>😴 Sleep, 8 hours</b><span>{clock(night)} – {clock(night + 480)}</span></div>
+    <div className="blk night" style={{ top: y(to) + 4, height: 56 * u }}><b>😴 Sleep, {slept === 480 ? '8 hours' : span(slept)}</b><span>{clock(night + 480 - slept)} – {clock(night + 480)}</span></div>
     {now >= from && now <= to && <div id="now" style={{ top: y(now) }} />}
   </div>
 }

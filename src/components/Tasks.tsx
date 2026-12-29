@@ -15,6 +15,7 @@ import { Hero } from './Me'
 import { Art } from './Art'
 import { readRep, RepeatAsk, RepeatList } from './Repeat'
 import { Steps } from './Steps'
+import { tooLate } from '@/lib/thief'
 import { Sym } from './Sym'
 import { useCarry } from './carry'
 
@@ -26,7 +27,7 @@ export function Dump() {
     if (!parts.length) { document.getElementById('dump')?.focus(); return }
     const back = parts.map(p => readRep(p, ui.sel > today() ? ui.sel : undefined))
     if (parts.length === 1 && back[0]) setUI({ rep: back[0], ask: null })
-    else if (parts.length === 1) setUI({ ask: { task: readTask(parts[0], learned), text: parts[0] } })
+    else if (parts.length === 1) { const task = readTask(parts[0], learned), thief = tooLate(task, ui.sel); setUI(thief ? { thief, ask: null } : { ask: { task, text: parts[0] } }) }
     else { const once = parts.filter((_, i) => !back[i]?.sure), n = parts.length - once.length; change(() => { back.forEach(r => { if (r?.sure) { const { sure: _, ...x } = r; addRep(x) } }); if (once.length) setLater([...later(), ...once.map(p => { const t = readTask(p, learned); return { id: uid(), text: p, t: t.t, m: t.m } })]) }, `${n ? `${n} will come back by ${n === 1 ? 'itself' : 'themselves'}. ` : ''}${once.length ? `${once.length} ${once.length === 1 ? 'thing' : 'things'} added. Find a time for each, or fit them all in.` : ''}`) }
     set('')
   }
@@ -129,6 +130,7 @@ function AddBar() {
     e?.preventDefault(); const parts = text.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean); if (!parts.length) return ref.current?.focus()
     const back = parts.map(p => readRep(p)); set(''); ref.current?.focus()
     if (parts.length === 1 && back[0]) return setUI({ rep: back[0], ask: null })
+    const thief = parts.length === 1 ? tooLate(readTask(parts[0], learned)) : null; if (thief) return setUI({ thief })
     let at: Option | null = null; const n = parts.length - back.filter(r => r?.sure).length
     change(() => parts.forEach((p, i) => { const r = back[i]; if (r?.sure) { const { sure: _, ...x } = r; addRep(x) } else at = addTask(p) }), '')
     const o = at as Option | null, r = back.find(x => x?.sure)
