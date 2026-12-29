@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { clock, date, fmt, readTask, span, today } from '@/lib/time'
+import { clock, date, fmt, readTask, span, today, type Task } from '@/lib/time'
 import { change, cheer, setUI, ui } from '@/lib/store'
 import { addRep, dropRep, nextDue, patchRep, readRepeat, reps, rhythm, type Rep, type Rhythm } from '@/lib/repeat'
 import { learned } from '@/lib/honest'
@@ -18,15 +18,20 @@ const PLAIN: [number, Rep['unit']][] = [[1, 'day'], [1, 'work'], [1, 'week'], [2
 const TIMES: [string, string, number | undefined, number | undefined][] = [['any', 'Any time', undefined, undefined], ['morning', 'Morning', undefined, 720], ['afternoon', 'Afternoon', 720, 1080], ['evening', 'Evening', 1020, undefined]]
 
 /** Says back what was understood, so it can be changed before it is saved. */
-export function RepForm({ d, id, close }: { d: Draft; id?: string; close: () => void }) {
+export function RepForm({ d, id, close, onOnce }: { d: Draft; id?: string; close: () => void; onOnce?: (task: Task) => void }) {
   const [t, setT] = useState(d.t), [m, setM] = useState(d.m), [from, setFrom] = useState(d.from), [w, setW] = useState(`${d.every}-${d.unit}`), [when, setWhen] = useState(d.start != null ? 'at' : TIMES.find(x => x[2] === d.lo && x[3] === d.hi)?.[0] ?? 'as')
   const make = (v: string): Rhythm => { const [n, unit] = v.split('-') as [string, Rep['unit']], wd = date(from).getDay(), dom = +from.slice(8), last = new Date(+from.slice(0, 4), +from.slice(5, 7), 0).getDate(); return { every: +n, unit, from, ...(unit === 'week' ? { days: d.unit === 'week' && d.days?.includes(wd) ? d.days : [wd] } : {}), ...(unit === 'month' ? { dom: dom === last && (d.dom ?? 0) > dom ? d.dom : dom } : {}) } }
   const all = [...new Set([`${d.every}-${d.unit}`, ...PLAIN.map(x => x.join('-'))])], once = w === 'once', r = once ? null : make(w), first = r && nextDue(r)
   const save = (e: React.FormEvent) => {
     e.preventDefault(); if (!t.trim() || !from) return
     const x = TIMES.find(q => q[0] === when), time = when === 'at' ? { start: d.start } : x ? { lo: x[2], hi: x[3] } : { lo: d.lo, hi: d.hi }
+    if (!r) {
+      const task = { t: t.trim(), m, k: from, start: time.start ?? null, lo: time.lo ?? 0, hi: time.hi ?? 1440 }
+      if (onOnce) return onOnce(task)
+      close()
+      return setUI({ ask: { task } })
+    }
     close()
-    if (!r) return setUI({ ask: { task: { t: t.trim(), m, k: from, start: time.start ?? null, lo: time.lo ?? 0, hi: time.hi ?? 1440 } } })
     const n = { ...r, t: t.trim(), m, start: undefined, lo: undefined, hi: undefined, ...time }
     change(() => id ? patchRep(id, { ...n, days: r.days, dom: r.dom, seen: undefined }) : addRep(n), `${n.t}: ${rhythm(r).replace(/^E/, 'e')}.${first ? ` Next on ${fmt(first, { weekday: 'long', day: 'numeric', month: 'long' })}.` : ''}`); if (!id) cheer('One less thing to remember. I will bring it back in time. 🔁', 'ok')
   }

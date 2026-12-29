@@ -2,6 +2,7 @@
 // Run from this folder: node tools/me.mjs   (add names to redo only those)
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import sharp from 'sharp'
+import { cruiser } from './cruiser.mjs'
 import { cutOut, groups } from '../../reel-maker/lib/cutout.ts'
 
 const N = 1108, OX = 150, W = N + OX * 2, SCALE = .818, S = Math.round(N * SCALE)
@@ -74,7 +75,6 @@ const SCENE = {
   music: ['laughing', at(520, 980, -24, `<path d="M150-30h420v60H150z" fill="#8a5a33" ${o}/><path d="M560-52h110l16 20v64l-16 20H560z" fill="#2b2b33" ${o}/><path d="M160-90c-60-50-100 10-150-30s-190-20-200 120 100 170 200 120 100 20 150-30 60-130 0-180z" fill="#2f8fd6" ${o}/><circle cx="50" cy="0" r="56" fill="#14202c" ${o}/><path d="M-90-12h700M-90 12h700" stroke="#fdf3df" stroke-width="5"/><rect x="-110" y="-46" width="26" height="92" rx="8" fill="#2b2b33"/>`) + arm('M930 1120C1080 1040 1040 900 980 850') + tips(940, 800, 60) + arm('M170 1120C160 1060 330 990 440 980') + fist(470, 985, 70)],
   sad: ['sad', ''], shocked: ['shocked', ''], angry: ['angry', ''], sleepy: ['sleepy', ''], happy: ['happy', ''], laughing: ['laughing', ''], adore: ['love', ''], smirk: ['smirk', ''], wink: ['wink', ''], calmface: ['', ''],
 }
-const RIDE = `<circle cx="330" cy="960" r="120" fill="#2b2b33" ${o}/><circle cx="330" cy="960" r="58" fill="#e6edf4" ${o}/><circle cx="1120" cy="960" r="120" fill="#2b2b33" ${o}/><circle cx="1120" cy="960" r="58" fill="#e6edf4" ${o}/><path d="M1010 470l110 490" fill="none" ${o} stroke-width="46"/><path d="M1010 470l110 490" fill="none" stroke="#e6edf4" stroke-width="22"/><path d="M560 700c70-30 170-20 190 60l20 130h-90l-30-80-150 20z" fill="#2b2b33" ${o}/><path d="M200 880c0-130 100-200 250-200h150c70 0 60 120 90 170h170c40 0 50-60 40-120l-36-220h120l60 260c20 110-30 200-130 200H470c0-90-60-150-140-150s-130 60-130 60z" fill="#f0451f" ${o}/><path d="M250 640h330c40 0 40 60 0 60H250c-40 0-40-60 0-60z" fill="#8a5a33" ${o}/><path d="M680 868h110c30 0 40 42 10 42H670z" fill="#fff" ${o}/><circle cx="1046" cy="560" r="46" fill="#ffe9a8" ${o}/><path d="M900 440l130-26" fill="none" ${o} stroke-width="40"/>${shine('M480 730h70')}`
 /** A later value wins when a shape sets the same thing twice. */
 const once = s => s.replace(/<[a-z][^>]*>/g, t => {
   t = t.replace(/ stroke-width="[^"]*"(?=[^>]* stroke-width=")/g, '')
@@ -102,8 +102,7 @@ async function look(fit) {
   const save = async (name, buf) => { const r = await sharp(await sharp(buf).trim({ background: '#0000', threshold: 1 }).png().toBuffer()).resize({ height: fit ? 420 : 520 }).webp({ quality: fit ? 80 : 86 }).toFile(`${dir}/${name}.webp`); size[name] = [r.width, r.height] }
   for (const [name, [m, front, back = '', top = '']] of Object.entries(SCENE)) if (!only.length || only.includes(name)) await save(name, await on([layer(back), ...await person(m, w?.not?.includes(name)), layer(front + top)]))
   if (!only.length || only.includes('ride')) {
-    const k = .66, small = await sharp(await on(await person('happy'))).resize({ width: Math.round(W * k) }).png().toBuffer()
-    await save('ride', await on([{ input: small, left: 210 - Math.round((OX + PX) * k), top: 750 - Math.round(N * k) }, layer(`${RIDE}${arm('M640 640C720 660 820 560 930 450').replace(/98/g, '78').replace(/77/g, '58')}${at(945, 440, 70, '')}<g transform="translate(945 440) rotate(80) scale(.72)">${fist(0, 0)}</g>`, 'width="1300" height="1160" viewBox="0 -60 1300 1160"')], 1300, 1160))
+    await save('ride', await cruiser(dir + '/happy.webp'))
   }
 }
 await look('')

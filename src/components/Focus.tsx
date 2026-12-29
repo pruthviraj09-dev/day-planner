@@ -8,7 +8,7 @@ import { begin, endRun, extend, finish, timer, useTick } from './hooks'
 import { poseFor } from '@/lib/me'
 import { Buddy } from './Me'
 import { Icon } from './Icon'
-import { Landscape } from './Landscape'
+import { Studio, StudioChoice, studioPose } from './Studio'
 import { Sym, type SymName } from './Sym'
 
 const SOUNDS: [Sound, string, SymName][] = [['', 'Quiet', 'quiet'], ['rain', 'Rain', 'rain'], ['waves', 'Waves', 'waves'], ['hum', 'Deep hum', 'hum']]
@@ -16,7 +16,7 @@ const SOUNDS: [Sound, string, SymName][] = [['', 'Quiet', 'quiet'], ['rain', 'Ra
 export function Focus() {
   useTick(500)
   const ref = useRef<HTMLDivElement>(null), r = ui.run, p = prefs(), [vol, setVol] = useState(.6), sound = (p.sound ?? '') as Sound
-  const now = nowMin(), cur = blocks(today()).filter(o => o.a <= now && o.z > now && !o.d && !o.x).pop(), [text, setText] = useState(cur?.t ?? ''), [m, setM] = useState(25)
+  const now = nowMin(), cur = blocks(today()).find(o => o.a <= now && o.z > now && !o.d && !o.x), [text, setText] = useState(cur?.t ?? ''), [m, setM] = useState(25)
   const left = cur ? cur.z - now : 0, { face, over, pct } = timer(r), close = () => { if (document.fullscreenElement) void document.exitFullscreen(); setUI({ focus: false }) }
   useEffect(() => { const back = document.activeElement as HTMLElement | null; ref.current?.focus(); return () => { hush(); back?.focus?.() } }, [])
   const running = !!r && !over
@@ -38,13 +38,13 @@ export function Focus() {
   const keys = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape' && !document.fullscreenElement) return close()
     if (e.key !== 'Tab') return
-    const f = [...ref.current!.querySelectorAll<HTMLElement>('button:not(:disabled),input')], a = document.activeElement
+    const f = [...ref.current!.querySelectorAll<HTMLElement>('button:not(:disabled),input,select')], a = document.activeElement
     if (e.shiftKey && (a === f[0] || a === ref.current)) { e.preventDefault(); f[f.length - 1].focus() } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus() }
   }
   return <div id="focus" ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Focus mode" onKeyDown={keys}>
-    <Landscape t={1100} scene={p.scene} /><div className="dim" style={{ opacity: r ? Math.min(1, pct / 100) : 0 }}><Landscape t={1300} scene={p.scene} /></div>
+    <Studio progress={r ? pct : 0} />
     <div className="top row"><button className="quiet" onClick={() => document.fullscreenElement ? void document.exitFullscreen() : void document.documentElement.requestFullscreen?.().catch(() => {})}><Sym n="full" />Full screen</button><button className="quiet" onClick={close}>{r ? 'Leave, keep timer' : 'Close'}</button></div>
-    <section className="deck"><Buddy p={!r ? 'smirk' : over ? r.rest ? 'work' : 'party' : r.rest ? 'coffee' : sound ? 'calm' : r.t === 'Focus' ? 'study' : poseFor(r.t)} say={!r ? 'Pick one thing. I will sit with you.' : over ? undefined : r.rest ? 'Breathe.' : 'Shh. We are focusing.'} />{r ? <>
+    <section className="deck"><Buddy p={!r ? studioPose() : over ? r.rest ? 'work' : 'party' : r.rest ? 'coffee' : sound ? 'music' : r.t === 'Focus' ? 'study' : poseFor(r.t)} say={!r ? 'Pick one thing. I will sit with you.' : over ? undefined : r.rest ? 'Breathe.' : 'Shh. We are focusing.'} />{r ? <>
       <div className="ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" /><circle cx="100" cy="100" r="92" pathLength={100} className="go" strokeDasharray={`${Math.max(0, 100 - pct)} 100`} transform="rotate(-90 100 100)" /></svg>
         <div><Icon t={r.t} size={34} /><strong role="timer">{face}</strong><b>{r.t}</b></div></div>
       <p aria-live="polite">{over ? r.rest ? 'Break over. Ready for another round?' : 'Time is up. Well done.' : r.rest ? 'Look away from the screen for a moment.' : `Only this, for ${span(r.m)}.`}</p>
@@ -53,6 +53,7 @@ export function Focus() {
       : <form onSubmit={e => { e.preventDefault(); start() }}><h2><label htmlFor="f-t">What is the one thing?</label></h2><input id="f-t" value={text} maxLength={60} placeholder="Finish the report" onChange={e => setText(e.target.value)} />
         <div className="row" role="group" aria-label="How long?">{[25, 50, 90].map(x => <button key={x} type="button" className="quiet" aria-pressed={m === x} onClick={() => setM(x)}>{span(x)}</button>)}{cur && left >= 5 && <button type="button" className="quiet" aria-pressed={m === 0} onClick={() => setM(0)}>Until {clock(cur.z)}</button>}</div>
         <button className="main"><Sym n="play" />Start focus</button></form>}
+      <StudioChoice />
       <div className="row snd" role="group" aria-label="Background sound">{SOUNDS.map(([id, n, i]) => <button key={id} className="quiet" aria-pressed={sound === id} onClick={() => setPrefs({ sound: id })}><Sym n={i} />{n}</button>)}</div>
       {sound && <label className="vol">Volume<input type="range" min={0} max={1} step={.05} value={vol} onChange={e => { setVol(+e.target.value); volume(sound, +e.target.value) }} /></label>}
     </section></div>

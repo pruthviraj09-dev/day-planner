@@ -18,6 +18,24 @@ export const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d
 export const fmt = (k: string, o: Intl.DateTimeFormatOptions) => date(k).toLocaleDateString('en', o)
 export const dayName = (k: string) => k === today() ? 'Today' : k === add(today(), 1) ? 'Tomorrow' : fmt(k, { weekday: 'long', day: 'numeric', month: 'short' })
 export const sort = (b: Block[]) => b.sort((x, y) => x.a - y.a || x.z - y.z)
+// Several cuts in reverse time order can give two right-hand pieces the same ID.
+// Reserve existing IDs first so repairing an old day never renames a distinct block.
+export function uniqueBlocks(blocks: Block[]): Block[] {
+  const reserved = new Set(blocks.map(block => block.id))
+  if (reserved.size === blocks.length) return blocks
+  const seen = new Set<string>()
+  return blocks.map(block => {
+    if (!seen.has(block.id)) {
+      seen.add(block.id)
+      return block
+    }
+    let id = block.id + 'b'
+    while (reserved.has(id)) id += 'b'
+    reserved.add(id)
+    return { ...block, id }
+  })
+}
+
 /** What is left of a block once a..z is taken out of it. */
 export const pieces = (o: Block, a: number, z: number): Block[] => [
   ...(o.a < a ? [{ ...o, z: a }] : []),
@@ -75,7 +93,7 @@ export function readDay(text: string): { b: Block[]; loose: { line: string; late
   let bl: Block[] = []
   for (const b of full.sort((x, y) => (y.z - y.a) - (x.z - x.a)))
     bl = [...bl.flatMap(o => o.a <= b.a && o.z >= b.z && o.z - o.a > b.z - b.a ? pieces(o, b.a, b.z) : [o]), b]
-  return { b: sort(bl.filter(b => !BED.test(b.t))), loose } // sleep is worked out, never typed
+  return { b: uniqueBlocks(sort(bl.filter(b => !BED.test(b.t)))), loose } // sleep is worked out, never typed
 }
 
 const GUESS: [RegExp, number][] = [[/\b(email|mail|pay|bill|book|order|message|reply|text|laundry)\b/i, 15], [/\b(call|phone|walk|meditat\w*|dishes)\b/i, 20], [/\b(shop\w*|grocer\w*|cook|clean\w*|bank|haircut)\b/i, 45], [/\b(gym|workout|study|report|dentist|doctor|code|coding|project|presentation|write|class)\b/i, 60]]

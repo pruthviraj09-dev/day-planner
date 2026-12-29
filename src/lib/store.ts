@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Pose } from './me'
-import { add, date, readDay, sort, SLEEP, today, type Block, type Task } from './time'
+import { add, date, readDay, sort, uniqueBlocks, SLEEP, today, type Block, type Task } from './time'
 import { carve, onDay } from './engine'
 import type { Basics } from './routine'
 import type { Link } from './sync'
@@ -8,13 +8,19 @@ import { due, isRep, reps, type Rep } from './repeat'
 
 export type Later = { id: string; t: string; m: number; text?: string; from?: string }
 export type Habit = { id: string; t: string; m: number; days: number[]; when: 'any' | 'morning' | 'evening' }
-export type Day = { /** tasks ticked off that had no place in the day */ did?: { id: string; t: string; m: number }[]; b?: Block[]; /** the kind of day it was switched to, and what that laid down, see kinds.ts */ tpl?: { id: string; t: string; rest?: boolean; b: Block[] }; /** repeating things taken off this day by hand */ rx?: string[]; /** the minute work really ended; past 1440 is after midnight */ left?: number; /** do not ask about it before this minute */ leftAsk?: number; /** the evening tidy up was put off */ tidy?: boolean; /** by block: how many minutes it really took, see honest.ts */ real?: Record<string, number>; /** already asked how long these took */ timed?: string[]; /** the morning brief was read */ brief?: boolean; /** a Friday that ended with nothing open */ zero?: boolean; /** bad habits given in to, see quit.ts */ bad?: { id: string; n: number; w?: string }[]; /** when you really slept, in minutes from midnight; before it is negative */ slept?: [number, number]; sleepSeen?: boolean; /** by block: the minute it was started and how long it was worked on */ go?: Record<string, [number, number]>; kept?: boolean; h?: string[]; /** 250 ml glasses, from before water was counted in litres */ water?: number; litres?: number; mood?: number; note?: string; big?: string; bigD?: boolean; seen?: boolean; /** the buying reminder was put off for this day */ buySeen?: boolean; billSeen?: boolean; /** said in the evening that nothing was spent */ noSpend?: boolean; /** answers to "are you on it?": block and minute */ ok?: Record<string, number>; /** no questions before this minute */ hold?: number; /** praise already given */ yay?: string[]; /** times you drifted off */ slip?: { m: number; id: string; t: string; w: string }[]; /** daily things skipped on a low energy day */ low?: Block[]; /** timed work: when it ended, and how many minutes */ focus?: [number, number][] }
+export type Day = { weatherCode?: number; memory?: string; /** tasks ticked off that had no place in the day */ did?: { id: string; t: string; m: number }[]; b?: Block[]; /** the kind of day it was switched to, and what that laid down, see kinds.ts */ tpl?: { id: string; t: string; rest?: boolean; b: Block[] }; /** repeating things taken off this day by hand */ rx?: string[]; /** the minute work really ended; past 1440 is after midnight */ left?: number; /** do not ask about it before this minute */ leftAsk?: number; /** the evening tidy up was put off */ tidy?: boolean; /** by block: how many minutes it really took, see honest.ts */ real?: Record<string, number>; /** already asked how long these took */ timed?: string[]; /** the morning brief was read */ brief?: boolean; /** a Friday that ended with nothing open */ zero?: boolean; /** bad habits given in to, see quit.ts */ bad?: { id: string; n: number; w?: string }[]; /** when you really slept, in minutes from midnight; before it is negative */ slept?: [number, number]; sleepSeen?: boolean; /** by block: the minute it was started and how long it was worked on */ go?: Record<string, [number, number]>; kept?: boolean; h?: string[]; /** 250 ml glasses, from before water was counted in litres */ water?: number; litres?: number; mood?: number; note?: string; big?: string; bigD?: boolean; seen?: boolean; /** the buying reminder was put off for this day */ buySeen?: boolean; billSeen?: boolean; /** said in the evening that nothing was spent */ noSpend?: boolean; /** answers to "are you on it?": block and minute */ ok?: Record<string, number>; /** no questions before this minute */ hold?: number; /** praise already given */ yay?: string[]; /** times you drifted off */ slip?: { m: number; id: string; t: string; w: string }[]; /** daily things skipped on a low energy day */ low?: Block[]; /** timed work: when it ended, and how many minutes */ focus?: [number, number][] }
 /** A usual day is a list of blocks; text is how the first version saved it. */
 export type Saved = Block[] | string
 export type Routines = { weekday: Block[]; weekend: Block[] }
 export type Plan = { weekday: Saved; weekend: Saved; from: string }
-export const routine = (v: Saved): Block[] => (typeof v === 'string' ? readDay(v).b : v).map(b => ({ ...b }))
-export type Prefs = { /** false stops the question when work ended */ leaving?: boolean; /** the week the work-life warning was last read */ wl?: string; /** the month whose comic was last read */ comic?: string; /** false stops the question how long something took */ honest?: boolean; /** by name: the length that was turned down */ honestNo?: Record<string, number>; /** badges by id: the day each was earned */ badges?: Record<string, string>; /** badges whose celebration was seen */ badgesSeen?: string[]; /** where the weather is for */ place?: { n: string; la: number; lo: number }; /** what the phone reminds about, see ring.ts */ ring?: string[]; /** minutes before an activity */ lead?: number; /** highest level reached and celebrated */ lvl?: number; /** what the character wears; unset follows the level */ wear?: string; /** the week that was last planned on a Sunday */ planned?: string; /** the year whose story was watched */ story?: number; work: number[]; peak: 'morning' | 'afternoon' | 'evening'; nudge: number; scene: string; /** the week whose report was last read */ report?: string; sound?: string ; /** 1 L bottles of water a day */ bottles?: number; /** remind about the buying list in the last days of a month, 0 for never */ buyDays?: number; /** the month whose money review was last read */ review?: string; /** currency sign */ cur?: string; /** remind this many days before a bill, -1 for never */ billDays?: number; /** how strict the check-ins are, 0 to 3 */ strict?: number; /** may send browser notifications */ tell?: boolean }
+export const routine = (v: Saved): Block[] => (typeof v === 'string' ? readDay(v).b : uniqueBlocks(v)).map(b => ({ ...b }))
+export type Prefs = {
+  roomHidden?: string[]
+  wall?: string
+  print?: number
+  studio?: string
+  prints?: boolean
+   /** false stops the question when work ended */ leaving?: boolean; /** the week the work-life warning was last read */ wl?: string; /** the month whose comic was last read */ comic?: string; /** false stops the question how long something took */ honest?: boolean; /** by name: the length that was turned down */ honestNo?: Record<string, number>; /** badges by id: the day each was earned */ badges?: Record<string, string>; /** badges whose celebration was seen */ badgesSeen?: string[]; /** where the weather is for */ place?: { n: string; la: number; lo: number }; /** what the phone reminds about, see ring.ts */ ring?: string[]; /** minutes before an activity */ lead?: number; /** highest level reached and celebrated */ lvl?: number; /** what the character wears; unset follows the level */ wear?: string; /** the week that was last planned on a Sunday */ planned?: string; /** the year whose story was watched */ story?: number; work: number[]; peak: 'morning' | 'afternoon' | 'evening'; nudge: number; scene: string; /** the week whose report was last read */ report?: string; sound?: string ; /** 1 L bottles of water a day */ bottles?: number; /** remind about the buying list in the last days of a month, 0 for never */ buyDays?: number; /** the month whose money review was last read */ review?: string; /** currency sign */ cur?: string; /** remind this many days before a bill, -1 for never */ billDays?: number; /** how strict the check-ins are, 0 to 3 */ strict?: number; /** may send browser notifications */ tell?: boolean }
 export type Run = { k: string; id: string; t: string; m: number; end: number; /** not tied to a block */ part?: boolean; rest?: boolean }
 export type Ask = { task: Task; text?: string; skip?: string; day?: string; late?: string; missed?: { k: string; id: string } }
 
@@ -75,6 +81,11 @@ export const ui = {
   ack: load<string>('-ack', ''),
 }
 export const setUI = (p: Partial<typeof ui>) => {
+  if (p.sel && p.sel !== ui.sel) {
+    ui.open = null
+    ui.cheer = null
+    if (ui.ask?.skip) ui.ask = null
+  }
   Object.assign(ui, p)
   if ('run' in p) store('-run', ui.run)
   if ('draft' in p) store('-draft', ui.draft)
@@ -123,7 +134,7 @@ export function usual(k: string): Block[] {
 }
 export function blocks(k: string): Block[] {
   const own = day(k).b
-  if (own) return own.map(b => ({ ...b }))
+  if (own) return uniqueBlocks(own).map(b => ({ ...b }))
   if (!plan() || k < plan()!.from) return []
   if (!made.has(k)) made.set(k, withHabits(k, usual(k)))
   return made.get(k)!.map(b => ({ ...b }))
@@ -133,7 +144,17 @@ export const wake = (k: string) => { const v = [usual(k)[0]?.a, day(k).b?.[0]?.a
 export const bed = (k: string) => wake(add(k, 1)) + 1440 - SLEEP
 
 /* ---------- writing ---------- */
-export const patchDay = (k: string, p: Day) => put('d-' + k, { ...day(k), ...p })
+export function patchDay(k: string, p: Day) {
+  const id = 'd-' + k
+  // Undo restores the whole day. Carry later postcard edits into its snapshot.
+  if (!txn && last?.has(id) && ('memory' in p || 'weatherCode' in p)) {
+    const before = { ...last.get(id) }
+    if ('memory' in p) before.memory = p.memory
+    if ('weatherCode' in p) before.weatherCode = p.weatherCode
+    last.set(id, before)
+  }
+  put(id, { ...day(k), ...p })
+}
 export function setDay(k: string, b: Block[]) {
   // a repeating thing that is taken off or moved to another day must not come back to this one
   const all = reps().map(r => 'p' + r.id), rx = (day(k).rx ?? []).filter(i => !b.some(o => o.id === i)), gone = all.length ? blocks(k).map(o => o.id).filter(i => all.includes(i) && !b.some(o => o.id === i)) : []

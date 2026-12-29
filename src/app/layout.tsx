@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Bricolage_Grotesque, Host_Grotesk } from 'next/font/google'
 import { Shell } from '@/components/Shell'
 import './globals.css'
+import './living.css'
 
 const head = Bricolage_Grotesque({ subsets: ['latin'], variable: '--head' })
 const body = Host_Grotesk({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--body' })

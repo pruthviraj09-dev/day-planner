@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { add, clock, date, fmt, nowMin, span, today, uid, type Block } from '@/lib/time'
-import { bed, blocks, change, cheer, day, habitDone, habits, holidays, isOff, later, leaves, patchDay, prefs, say, setDay, setLater, setUI, tickHabit, ui, useStore, wake } from '@/lib/store'
+import { bed, blocks, change, cheer, day, habitDone, habits, holidays, isOff, later, leaves, patchDay, prefs, say, setDay, setLater, setPrefs, setUI, tickHabit, ui, useStore, wake } from '@/lib/store'
 import { aim, good, JOB, runLate } from '@/lib/engine'
 import { ended, miss, started, tick, useTick } from './hooks'
 import { FACES, poseFor, type Pose } from '@/lib/me'
@@ -12,7 +12,9 @@ import { MonthReady } from './MoneyReview'
 import { DayRail } from './DayRail'
 import { level, litres, sip } from '@/lib/water'
 import { emoji } from './Icon'
-import { Landscape } from './Landscape'
+import { Town, useDayWeather } from './Town'
+import { points } from '@/lib/levels'
+import { Art } from './Art'
 import { WeekReady } from './Report'
 import { Quick } from './Quick'
 import { QuitToday } from './Quit'
@@ -38,35 +40,72 @@ import { Sym } from './Sym'
 export function Today() {
   useStore(); useTick(20e3)
   const k = ui.sel, b = blocks(k), isT = k === today(), now = nowMin(), done = b.filter(x => x.d).length, lost = b.filter(x => x.x).length, d = day(k)
-  const next = b.find(x => x.a > now && !x.d && !x.x), hol = holidays()[k] ?? (k in leaves() ? 'Your leave' : undefined)
+  useDayWeather(k)
+  const hol = holidays()[k] ?? (k in leaves() ? 'Your leave' : undefined)
   const mon = add(k, -((date(k).getDay() + 6) % 7)), go = (sel: string) => setUI({ sel, open: null, ask: ui.ask?.skip ? null : ui.ask })
+  const cur = isT ? b.find(o => o.a <= now && o.z > now && !o.d && !o.x) : undefined
+  const prints = !!prefs().prints
+  const railKey = prints ? JSON.stringify([k, bed(k), ...b.map(o => [o.id, o.a, o.z])]) : null
+  const upcoming = b.filter(o => !o.d && !o.x && (!isT || o.a > now)).slice(0, 3)
   return <>
-    <Landscape t={isT ? now : 720} scene={prefs().scene}><header className="w head"><div><p className="date">{fmt(k, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-      <p className="soft">{hol ? k in holidays() ? `${hol}, a company holiday. ` : 'A day of leave. Enjoy it. ' : ''}{isT ? next ? `Next up: ${next.t} at ${clock(next.a)}.` : `Next up: sleep at ${clock(bed(k))}.` : k < today() ? 'A past day. You can still mark what you did or missed.' : 'Planned ahead. Change anything you like.'}</p>
-      <div className="gapt">{isT ? <Late /> : <button className="quiet" onClick={() => go(today())}><Sym n="today" />Go to today</button>}</div></div></header></Landscape>
-    <div className="w stage"><Buddy id="say" p={pose(k, b, now)} say={message(k, b, now)} /><section className="sheet"><Headline k={k} b={b} now={now} />
-      {b.length > 0 && <DayRail key={k} b={b} wake={wake(k)} night={bed(k)} now={isT ? now : -1} started={o => started(k, o)} onOpen={o => setUI({ open: o.id })} onDone={o => tick(k, o.id, true)} onMiss={o => miss(k, o, true)} />}</section></div>
-    <div className="w">
+    <div className="w living">
+      <header className="head">
+        <div><h1>{fmt(k, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
+          {hol && <p>{hol}</p>}</div>
+        <div className="row">
+          {!isT && <button className="quiet" onClick={() => go(today())}>Today</button>}
+          <button className="quiet" onClick={() => setPrefs({ prints: !prints })}>{prints ? 'Show town' : 'Show cards'}</button>
+        </div>
+      </header>
       <div id="week" role="group" aria-label="Choose a day"><button aria-label="Week before" onClick={() => go(add(k, -7))}><Sym n="prev" /></button>
         {Array.from({ length: 7 }, (_, i) => { const x = add(mon, i), q = blocks(x), n = q.filter(o => o.d).length
           return <button key={x} className={x === today() ? 't' : ''} aria-pressed={x === k} aria-label={`${fmt(x, { weekday: 'long', day: 'numeric', month: 'long' })}, ${n} of ${q.length} done${x in holidays() ? ', holiday' : ''}`} onClick={() => go(x)}>
             {fmt(x, { weekday: 'short' })}<b className={isOff(x) ? 'offday' : ''}>{date(x).getDate()}</b><u><i style={{ width: `${q.length ? n / q.length * 100 : 0}%` }} /></u></button> })}
         <button aria-label="Week after" onClick={() => go(add(k, 7))}><Sym n="next" /></button></div>
+      {prints ? <section className="sheet flat"><Headline k={k} b={b} now={now} />
+      {b.length > 0 && <DayRail key={railKey} b={b} wake={wake(k)} night={bed(k)} now={isT ? now : -1} started={o => started(k, o)} onOpen={o => setUI({ open: o.id })} onDone={o => tick(k, o.id, true)} onMiss={o => miss(k, o, true)} />}
+      </section> : <Town key={`town-${k}`} k={k} b={b} now={now} />}
+      <div className="overview">
+        <section className="panel pulse">
+          <div className="head">
+            <div><small>{isT ? 'Right now' : 'Day summary'}</small>
+              {cur ? <h2>{cur.t}</h2> : isT ? <h2>{now >= bed(k) || now < wake(k) ? 'Sleep' : 'Free time'}</h2> : <h2>{done} of {b.length} done</h2>}
+              {cur && <p className="soft">{clock(cur.a)} – {clock(cur.z)} · {span(cur.z - now)} left</p>}
+            </div>
+            {cur && <Art t={cur.t} />}
+          </div>
+          {cur && <progress aria-label="Elapsed time" max={cur.z - cur.a} value={now - cur.a} />}
+          {isT && <div className="row gapt">
+            <button className="main" onClick={() => setUI({ focus: true })}><Sym n="focus" />Focus</button><Late />
+          </div>}
+        </section>
+        <section className="panel stops">
+          <div className="head"><h2>{isT ? 'Up next' : 'Schedule'}</h2><a href="#full-day">See all</a></div>
+          {upcoming.map(o => <button key={o.id} onClick={() => setUI({ open: o.id })}>
+            <span>{clock(o.a)}</span><b>{emoji(o.t)} {o.t}</b><span>{span(o.z - o.a)}</span>
+          </button>)}
+          {!upcoming.length && <p className="soft gapt">Bedtime · {clock(bed(k))}</p>}
+        </section>
+      </div>
+      <div className="head companion">
+        <Buddy key={`buddy-${k}`} id="say" p={pose(k, b, now)} say={message(k, b, now)} />
+        <div className="row"><span>💧 {litres(d)} L</span><span>✓ {done}/{b.length}</span><span>★ {points()} pts</span></div>
+      </div>
       {isT && <Brief k={k} />}{isT && <BadgeNews />}{isT && <div className="newsrow"><PlanReady /><ComicReady /><StoryReady /><WorkWarn /><WeekReady /><MonthReady /></div>}<div className="newsrow">{isT && <SleepAsk k={k} />}{isT && <LeftAsk />}{isT && <Tidy />}{toTidy() !== k && <CheckIn k={k} b={b} />}{isT && <HonestAsk k={k} />}</div>{isT && <BillReminder />}{isT && <BuyReminder />}{isT && <HonestTip />}
-      <Dump /><RepeatAsk /><Suggest />{isT && <Quick b={b} />}<Kinds key={k} k={k} />
-      <div className="cols">
+      <Dump /><RepeatAsk /><Suggest />{isT && <Quick key={`quick-${k}`} b={b} />}<Kinds key={`kinds-${k}`} k={k} />
+      <div id="full-day" className="cols">
         <section className="panel"><div className="head"><h2 className="with"><Ring n={b.length ? done / b.length : 0} />{b.length ? `${done} of ${b.length} done${lost ? `, ${lost} missed` : ''}` : 'Nothing planned'}</h2><span className="soft small">Drag to move, tap to edit</span></div><Timeline key={k} b={b} wake={wake(k)} night={bed(k)} now={isT ? now : -1} onOpen={o => setUI({ open: o.id })} onTick={(o, on) => tick(k, o.id, on)} onMiss={(o, on) => miss(k, o, on)} started={o => started(k, o)} ended={o => ended(k, o)} aim={(o, a, z) => aim(k, o.id, a, z)} onMove={(o, a, z) => {
           const to = aim(k, o.id, a, z)
           if (to) change(() => setDay(k, to.b), `${o.t} is now ${clock(to.a)} to ${clock(to.z)}.`)
           else say(z > bed(k) ? 'That would cut into your 8 hours of sleep.' : 'Something fixed is in the way there. Try a free spot.')
         }} /></section>
         <aside>
-          {isT && <Moments k={k} b={b} now={now} />}
-          <Waiting />{isT && <Goals />}{isT && <BossCard />}{isT && <Water k={k} />}<HabitsToday k={k} />{isT && <QuitToday />}
+          {isT && <Moments key={`moments-${k}`} k={k} b={b} now={now} />}
+          <Waiting />{isT && <Goals />}{isT && <BossCard />}{isT && <Water key={`water-${k}`} k={k} />}<HabitsToday k={k} />{isT && <QuitToday />}
         </aside>
       </div>
     </div>
-    {ui.open && b.some(x => x.id === ui.open) && <Editor key={ui.open} k={k} o={b.find(x => x.id === ui.open)!} />}
+    {ui.open && b.some(x => x.id === ui.open) && <Editor key={k + "/" + ui.open} k={k} o={b.find(x => x.id === ui.open)!} />}
   </>
 }
 
@@ -75,7 +114,7 @@ const Ring = ({ n }: { n: number }) => <span className="day" aria-hidden="true">
 /* ---------- the landscape and a line of encouragement ---------- */
 const hourly = (a: string[]) => a[(new Date().getHours() + new Date().getDate()) % a.length]
 function message(k: string, b: Block[], now: number): string {
-  const done = b.filter(x => x.d).length, night = bed(k), cur = b.filter(x => x.a <= now && x.z > now).pop(), next = b.find(x => x.a > now)
+  const done = b.filter(x => x.d).length, night = bed(k), cur = b.find(x => x.a <= now && x.z > now && !x.d && !x.x), next = b.find(x => x.a > now && !x.d && !x.x)
   if (ui.cheer) return ui.cheer
   if (k !== today()) return k in holidays() ? 'A holiday. Keep some of it just for you. 🎈' : k < today() ? done ? `You got ${done} ${done === 1 ? 'thing' : 'things'} done that day. Well done. 👏` : 'Every day is a fresh start. 🌱' : 'A little planning now makes that day lighter. 🗓️'
   if (now >= night || now < wake(k)) return 'Time to sleep. All 8 hours are yours. 😴'
@@ -97,7 +136,7 @@ function pose(k: string, b: Block[], now: number): Pose {
   if (k !== today()) return k in holidays() || k in leaves() ? 'holiday' : k > today() ? 'plan' : good(b) ? 'trophy' : b.some(o => o.d) ? 'ok' : 'calmface'
   if (now >= bed(k) || now < wake(k)) return 'bed'
   if (b.length && b.every(o => o.d)) return 'party'
-  const cur = b.filter(o => o.a <= now && o.z > now).pop()
+  const cur = b.find(o => o.a <= now && o.z > now && !o.d && !o.x)
   return cur ? poseFor(cur.t) : k in holidays() || k in leaves() ? 'holiday' : now < 720 ? 'hi' : 'music'
 }
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve']
@@ -131,11 +170,12 @@ function Late() {
 /* ---------- morning, breaks and evening ---------- */
 /** One 1 L bottle for each litre of the day's goal. */
 function Water({ k }: { k: string }) {
+  const [splash, setSplash] = useState(-1)
   const l = litres(day(k)), goal = prefs().bottles ?? 5
-  const tap = (i: number) => { const n = sip(l, i); patchDay(k, { litres: n }); if (n >= goal && l < goal) cheer(`${goal} L of water. That is your goal for today. 💧`, 'water') }
+  const tap = (i: number) => { setSplash(i); const n = sip(l, i); patchDay(k, { litres: n }); if (n >= goal && l < goal) cheer(`${goal} L of water. That is your goal for today. 💧`, 'water') }
   return <section className="panel"><div className="head"><h2 className="with"><Sym n="water" size={24} />Water</h2><span className="soft">{l} of {goal} L</span></div>
     <div className="bottles">{Array.from({ length: goal }, (_, i) => { const f = level(l, i), y = 148 - f * 104
-      return <button key={i} aria-label={`Bottle ${i + 1}, 1 litre, ${Math.round(f * 100)}% drunk`} onClick={() => tap(i)}><svg viewBox="0 0 80 156" aria-hidden="true">
+      return <button key={i} aria-label={`Bottle ${i + 1}, 1 litre, ${Math.round(f * 100)}% drunk`} onClick={() => tap(i)}>{splash === i && <i key={l} aria-hidden="true" className="droplets" />}<svg viewBox="0 0 80 156" aria-hidden="true">
         <defs><clipPath id={`bt${i}`}><path d={BOTTLE} /></clipPath></defs><path d={BOTTLE} className="empty" />
         <g clipPath={`url(#bt${i})`}><g className="fluid" style={{ transform: `translateY(${y}px)` }}><path d="M-20 4q12-8 25 0t25 0 25 0 25 0 25 0V170H-20z" /></g></g>
         <path d={BOTTLE} className="edge" /><path d="M54 70h10M58 96h6M54 122h10" className="edge thin" /><rect x="25" y="4" width="30" height="15" rx="4" className="cap" /></svg><span>1 L</span></button> })}</div>

@@ -16,6 +16,18 @@ const D = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export function Settings() {
   useStore()
   const p = prefs(), hol = holidays(), [text, setText] = useState(''), [bad, setBad] = useState<string[]>([])
+  const [holidayDate, setHolidayDate] = useState('')
+  const [holidayName, setHolidayName] = useState('')
+  const existingHoliday = hol[holidayDate]
+  const addHoliday = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const name = holidayName.trim()
+    if (!name || !holidayDate || holidayDate < today() || holidays()[holidayDate]) return
+    change(() => setHolidays({ ...holidays(), [holidayDate]: name }),
+      `${name} added for ${fmt(holidayDate, { month: 'long', day: 'numeric', year: 'numeric' })}.`)
+    setHolidayDate('')
+    setHolidayName('')
+  }
   const addAll = (e: React.FormEvent) => {
     e.preventDefault(); const got: Record<string, string> = {}, miss: string[] = []
     text.split('\n').filter(l => l.trim()).forEach(l => { const h = readHoliday(l); if (h) got[h.k] = h.t; else miss.push(l) })
@@ -28,9 +40,18 @@ export function Settings() {
   return <div className="w page"><Hero p="fix" say="Tell me how you like it. I will adjust the rest."><h1>Set it up <em>your way.</em></h1><p className="soft">{cloud.email ? 'Everything is saved in your account.' : 'Everything is saved in this browser.'}</p></Hero>
     <div className="setup"><nav className="setnav" aria-label="Settings">{([['s-work', 'Work week', 'work'], ['s-hol', 'Holidays', 'holiday'], ['s-you', 'Energy and reminders', 'bolt'], ['s-day', 'Your usual day', 'today'], ['s-acc', 'Account and backup', 'user']] as const).map(([id, n, i]) => <a key={id} href={'#' + id}><Sym n={i} />{n}</a>)}</nav><div className="sets">
       <section className="panel q" id="s-work"><Art t="Work" /><div><h2>Work week</h2><p className="soft">{p.work.length} work days. The others follow your day off.</p><div className="dots big gapt" role="group" aria-label="Work days">{[1, 2, 3, 4, 5, 6, 0].map(d => <button key={d} aria-label={D[d]} aria-pressed={p.work.includes(d)} onClick={() => change(() => setPrefs({ work: p.work.includes(d) ? p.work.filter(x => x !== d) : [...p.work, d] }), 'Work days updated.')}>{D[d].slice(0, 2)}</button>)}</div></div></section>
-      <section className="panel q" id="s-hol"><Art t="Holiday" /><div><h2>Company holidays</h2><p className="soft">Paste your company’s list, one per line. Work is dropped on those dates.</p>
+      <section className="panel q" id="s-hol"><Art t="Holiday" /><div><h2>Company holidays</h2><p className="soft">The planner treats these dates as days off.</p>
+        <form className="holiday-form gapt" onSubmit={addHoliday}>
+          <label>Date<input type="date" required min={today()} value={holidayDate} onChange={e => setHolidayDate(e.target.value)} /></label>
+          <label>Holiday name<input required maxLength={80} value={holidayName} onChange={e => setHolidayName(e.target.value)} placeholder="Company shutdown" /></label>
+          <button className="main" disabled={!holidayDate || !holidayName.trim() || !!existingHoliday}><Sym n="add" />Add holiday</button>
+        </form>
+        <div role="status">{existingHoliday && <p className="soft gapt">{existingHoliday} is already saved for this date.</p>}</div>
         {soon.length > 0 && <ul className="hols">{soon.map(k => <li key={k}><time dateTime={k}><b>{fmt(k, { day: 'numeric' })}</b>{fmt(k, { month: 'short' })}</time><span><b>{hol[k]}</b><span className="soft">{fmt(k, { weekday: 'long' })}, {left(k).replace(/^[IT]/, c => c.toLowerCase())}</span>{stretch(k) && <small>{stretch(k)}</small>}</span><button className="x" aria-label={`Remove ${hol[k]}`} onClick={() => change(() => { const { [k]: _, ...rest } = hol; setHolidays(rest) }, 'Holiday removed.')}><Sym n="x" size={18} /></button></li>)}</ul>}
-        <form className="gapt" onSubmit={addAll}><textarea id="hols" rows={3} aria-label="Company holidays" value={text} onChange={e => setText(e.target.value)} placeholder={'26 Jan Republic Day\nDec 25 Christmas\n14/01/2027 Pongal'} />{bad.length > 0 && <p className="hot gapt">No date found in: {bad.join(', ')}</p>}<button className="main gapt"><Sym n="add" />Add holidays</button></form></div></section>
+        <details className="gapt">
+          <summary>Paste a holiday list</summary>
+          <form className="gapt" onSubmit={addAll}><textarea id="hols" rows={3} aria-label="Company holidays, one per line" value={text} onChange={e => setText(e.target.value)} placeholder={'26 Jan Republic Day\nDec 25 Christmas\n14/01/2027 Pongal'} />{bad.length > 0 && <p className="hot gapt">No date found in: {bad.join(', ')}</p>}<button className="main gapt"><Sym n="add" />Add holidays</button></form>
+        </details></div></section>
       <section className="panel q" id="s-you"><Art t="Coffee" /><div className="stack"><div><h2>When do you feel freshest?</h2><p className="soft">Hard tasks are suggested then.</p><Pick name="When do you feel freshest?" v={p.peak} all={[['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening']]} set={peak => setPrefs({ peak })} /></div>
         <div><h2>How strict should I be?</h2><p className="soft">{['I will not check on you.', 'I ask once, kindly.', 'I ask 10 minutes in, and get stricter if you ignore me.', 'I ask after 5 minutes and every hour. No excuses.'][p.strict ?? 2]} Meals, travel and free time are left alone.</p><Pick name="How strict should I be?" v={p.strict ?? 2} all={[[0, 'Off'], [1, 'Gentle'], [2, 'Strict'], [3, 'Very strict']]} set={strict => setPrefs({ strict })} />
           <label className="check gapt"><input type="checkbox" checked={!!p.tell} onChange={async e => { if (!e.target.checked) setPrefs({ tell: false }); else if (!await allowTell()) say('Your browser is blocking notifications for this page. Allow them next to the address bar.') }} /><span>Call me when I am in another tab<span className="soft">For the check-ins. They only work while the planner is open.</span></span></label></div>

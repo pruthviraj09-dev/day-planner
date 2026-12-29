@@ -12,6 +12,7 @@ import { tick, useTick } from './hooks'
 import { Editor } from './Editor'
 import { emoji, Icon } from './Icon'
 import { Hero } from './Me'
+import { Art } from './Art'
 import { readRep, RepeatAsk, RepeatList } from './Repeat'
 import { Steps } from './Steps'
 import { Sym } from './Sym'
@@ -33,9 +34,12 @@ export function Dump() {
     <textarea id="dump" rows={1} value={text} onChange={e => set(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) find() }} placeholder="Dentist tomorrow 4pm 1 hour, clean the fan every 3 weeks" />
     <button className="main" onClick={find}><Sym n="find" />Find a time</button></section>
 }
-function apply(o: Option, a: Ask) {
+export function scheduleOption(o: Option, a: Ask) {
   change(() => { if (!a.skip && !a.late && !a.missed) freshSteps(a.task.t); if (a.day && a.day !== o.k) setDay(a.day, blocks(a.day).filter(b => b.id !== a.skip)); if (a.late) setLater(later().filter(i => i.id !== a.late)); setDay(o.k, o.b); if (a.missed) settle(a.missed.k, a.missed.id) },
     `${a.task.t} is set for ${dayName(o.k).replace(/^To/, 'to')} at ${clock(o.a)}.`)
+}
+function apply(o: Option, a: Ask) {
+  scheduleOption(o, a)
   setUI({ ask: null, sel: o.k })
 }
 export function Suggest() {
@@ -80,23 +84,34 @@ export function Tasks() {
   }
   const row = (k: string, o: Block) => <li key={o.id} className="tchip" onPointerDown={grab({ o, k, t: o.t })}><button className="tickme" aria-label={`Done: ${o.t}`} onClick={() => k > t ? (change(() => doneEarly(k, o), `${o.t}, done early.`), cheer('Done before its day even came. Wow. 🏆', 'trophy')) : tick(k, o.id, true)}><i /></button>
     <button className="tt" onClick={() => setUI({ sel: k, open: o.id })}><b>{emoji(o.t)} {o.t}</b><span className="soft">{clock(o.a)}<Count t={o.t} />{!o.n && <Sym n="repeat" size={14} />}</span></button><button className="grab" aria-label={`Drag ${o.t} to another day`} tabIndex={-1}><i /></button></li>
-  return <div className="w page tasks"><Hero p={!wait.length ? 'happy' : wait.length > 6 ? 'plan' : 'ok'} say={!wait.length ? planned ? 'Everything has its time. I like that.' : 'Nothing waiting. Tell me what is on your mind.' : wait.length > 6 ? 'That is a lot. Shall I fit it all in?' : 'Drag a task onto a day, I find the time.'}><h1>{wait.length ? <>{few(wait.length)} <em>{wait.length === 1 ? 'needs' : 'need'} a time.</em></> : <>All your tasks <em>have a time.</em></>}</h1><p className="soft">Type a few at once, with commas. A day or a time in the text puts it right there.</p></Hero>
-    <AddBar /><RepeatAsk /><Suggest />
-    <section className={`panel tlist ${over === 'list' && held?.o ? 'over' : ''}`} data-drop="list"><div className="head"><h2 className="with"><Sym n="list" size={24} />Needs a time</h2>{wait.length > 1 && <button className="quiet" onClick={fit}><Sym n="magic" />Fit them all in</button>}</div>
+  return <div className="w page tasks">
+    <div className="task-desk">
+      <Hero p={wait.length ? 'plan' : planned ? 'ok' : 'hi'} say={wait.length ? 'Pick a day. I’ll find a time that fits.' : 'Give me a task and we’ll find it a home.'}>
+        <h1>My task desk</h1>
+        <nav className="desk-index" aria-label="Task sections">
+          <a href="#task-inbox"><b>{wait.length}</b> Waiting</a>
+          <a href="#task-agenda"><b>{planned}</b> Next 7 days</a>
+          <a href="#task-history"><b>{done.length}</b> Recently done</a>
+        </nav>
+      </Hero>
+      <AddBar />
+    </div>
+    <RepeatAsk /><Suggest />
+    <section id="task-inbox" className={`panel tlist ${over === 'list' && held?.o ? 'over' : ''}`} data-drop="list"><div className="head"><h2 className="with"><Sym n="list" size={24} />Needs a time</h2>{wait.length > 1 && <button className="quiet" onClick={fit}><Sym n="magic" />Fit them all in</button>}</div>
       {wait.length ? <ul className="tasklist">{wait.map(i => <li key={i.id} className={open === i.id ? 'open' : ''}><div className="trow" onPointerDown={grab({ i, t: i.t })}><button className="grab" aria-label={`Drag ${i.t} to a day`} tabIndex={-1}><i /></button><button className="tickme" aria-label={`Done: ${i.t}`} onClick={() => { change(() => doneLater(i), `${i.t}, done.`); cheer('Off the list, just like that. ✅', 'happy') }}><i /></button>
-          <button className="tt" aria-expanded={open === i.id} onClick={() => setOpen(open === i.id ? null : i.id)}><b>{emoji(i.t)} {i.t}</b><span className="soft">{span(i.m)}<Count t={i.t} />{i.from ? `, left from ${fmt(i.from, { weekday: 'short', day: 'numeric', month: 'short' })}` : ''}</span></button>
+          <button className="tt" aria-expanded={open === i.id} onClick={() => setOpen(open === i.id ? null : i.id)}><Art t={i.t} /><b>{i.t}</b><span className="soft">{span(i.m)}<Count t={i.t} />{i.from ? `, left from ${fmt(i.from, { weekday: 'short', day: 'numeric', month: 'short' })}` : ''}</span></button>
           <button className="quiet find" aria-label={`Find a time for ${i.t}`} onClick={() => setUI({ ask: { task: taskOf(i), late: i.id }, sel: t })}><Sym n="find" /><span>Find a time</span></button></div>
           {open === i.id && <Detail i={i} days={days.map(d => d.k)} close={() => setOpen(null)} />}</li>)}</ul>
-        : <p className="soft">{held?.o ? 'Drop it here to take it off its day.' : 'Nothing is waiting. Type something above and it lands here.'}</p>}</section>
-    <section className="panel"><div className="head"><h2 className="with"><Sym n="calendar" size={24} />The next 7 days</h2><span className="soft small">Only what you added, not your usual day</span></div>
-      <div className="tboard">{days.map(({ k, free, l }) => <div key={k} data-drop={k} className={`tday ${over === k && held?.k !== k ? 'over' : ''} ${isOff(k) ? 'off' : ''}`}><h3>{k === t ? 'Today' : fmt(k, { weekday: 'short' })} <span>{date(k).getDate()}</span></h3><p className="soft">{free >= 15 ? `Up to ${span(Math.floor(free / 15) * 15)} free` : 'Full'}</p>{l.length > 0 && <ul>{l.map(o => row(k, o))}</ul>}</div>)}</div>
+        : <p className="soft">{held?.o ? 'Drop it here to take it off its day.' : 'All clear. Tasks without a scheduled time appear here.'}</p>}</section>
+    <section id="task-agenda" className="panel"><div className="head"><h2 className="with"><Sym n="calendar" size={24} />The next 7 days</h2><span className="soft small">Added tasks and repeats</span></div>
+      <div className="tboard">{days.map(({ k, free, l }) => <div key={k} data-drop={k} data-today={k === t} className={`tday ${over === k && held?.k !== k ? 'over' : ''} ${isOff(k) ? 'off' : ''}`}><h3>{k === t ? 'Today' : fmt(k, { weekday: 'short' })} <span>{date(k).getDate()}</span></h3><p className="soft">{free > 0 ? `Largest gap: ${span(free)}` : 'Full'}</p>{l.length > 0 && <ul>{l.map(o => row(k, o))}</ul>}</div>)}</div>
       {far.length > 0 && <><h3 className="gapt">Later</h3><ul className="plain">{far.slice(0, 12).map(({ k, o }) => <li key={k + o.id}><button className="linky" onClick={() => setUI({ sel: k, open: o.id })}>{emoji(o.t)} {o.t}</button><span className="soft">{fmt(k, { weekday: 'short', day: 'numeric', month: 'short' })}, {clock(o.a)}</span></li>)}</ul></>}</section>
     <div className="cols even"><RepeatList />
-      <section className="panel"><div className="head"><h2 className="with"><Sym n="done" size={24} />Done in the last 7 days</h2>{done.length > 0 && <span className="soft">{done.length}</span>}</div>
-        {done.length ? <ul className="didlist">{done.slice(0, more ? 200 : 8).map(x => <li key={x.k + x.id}><button className="tickme on" aria-label={`Not done: ${x.t}`} onClick={() => change(() => notDone(x), `${x.t} is open again.`)}><Sym n="done" solid size={24} /></button><b>{x.t}</b><span className="soft">{x.k === t ? 'Today' : fmt(x.k, { weekday: 'short' })}</span></li>)}</ul> : <p className="soft">Tick something off and it shows up here.</p>}
-        {done.length > 8 && <button className="quiet gapt" onClick={() => setMore(!more)}>{more ? 'Show fewer' : `Show all ${done.length}`}</button>}</section></div>
+      <section id="task-history" className="panel"><div className="head"><h2 className="with"><Sym n="done" size={24} />Done in the last 7 days</h2>{done.length > 0 && <span className="soft">{done.length}</span>}</div>
+        {done.length ? <ul className="didlist">{(more ? done : done.slice(0, 8)).map(x => <li key={x.k + x.id}><button className="tickme on" aria-label={`Not done: ${x.t}`} onClick={() => change(() => notDone(x), `${x.t} is open again.`)}><Sym n="done" solid size={24} /></button><b>{x.t}</b><span className="soft">{x.k === t ? 'Today' : fmt(x.k, { weekday: 'short' })}</span></li>)}</ul> : <p className="soft">Tick something off and it shows up here.</p>}
+        {done.length > 8 && <button className="quiet gapt" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Show fewer' : `Show all ${done.length}`}</button>}</section></div>
     {held && <div className="carried" ref={ghost} aria-hidden="true">{emoji(held.t)} {held.t}</div>}
-    {ui.open && blocks(ui.sel).some(x => x.id === ui.open) && <Editor key={ui.open} k={ui.sel} o={blocks(ui.sel).find(x => x.id === ui.open)!} />}
+    {ui.open && blocks(ui.sel).some(x => x.id === ui.open) && <Editor key={ui.sel + "/" + ui.open} k={ui.sel} o={blocks(ui.sel).find(x => x.id === ui.open)!} />}
   </div>
 }
 function Count({ t }: { t: string }) { const l = steps(t); return l.length ? <em>{l.filter(s => s.d).length} of {l.length} steps</em> : null }
@@ -119,5 +134,5 @@ function AddBar() {
     const o = at as Option | null, r = back.find(x => x?.sure)
     say(parts.length === 1 ? o ? `${readTask(parts[0], learned).t} is on ${on(o.k)} at ${clock(o.a)}.`.replace('on to', 'to') : 'On your list.' : `${n ? `${few(n)} added. ` : ''}${r ? parts.length - n > 1 ? `${parts.length - n} will come back by themselves.` : `${r.t}: ${rhythm(r).replace(/^E/, 'e')}.` : ''}`, true)
   }
-  return <form className="panel newbar" onSubmit={go}><h2 className="with"><Sym n="add" size={24} /><label htmlFor="newtask">What do you want to do?</label></h2><textarea ref={ref} id="newtask" rows={1} value={text} placeholder="Call mom tomorrow" onChange={e => set(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); go() } }} /><button className="main"><Sym n="add" />Add</button></form>
+  return <form className="panel newbar" onSubmit={go}><h2><label htmlFor="newtask">Add a task</label></h2><textarea ref={ref} id="newtask" rows={1} value={text} placeholder="Call Mom tomorrow, read for 20 min" onChange={e => set(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); go() } }} /><button className="main"><Sym n="add" />Add</button></form>
 }
