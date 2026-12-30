@@ -32,9 +32,9 @@
 :where(button,a,input,textarea,select,summary,[tabindex]):focus-visible { outline:3px solid var(--main); outline-offset:3px }
 button:disabled { cursor:not-allowed; opacity:.5; transform:none }
 @media (hover:hover) {
-  button.quiet:not(:disabled):not([aria-pressed="true"]):hover { background:var(--tint); border-color:var(--main) }
+  button.quiet:where(:not(:disabled):not([aria-pressed="true"])):hover { background:var(--tint); border-color:var(--main) }
   button[aria-pressed="true"]:not(:disabled):hover { filter:brightness(1.08) }
-  button.quiet[aria-pressed="true"]:not(:disabled):hover { background:var(--main); color:var(--main-ink) }
+  button.quiet:where([aria-pressed="true"]:not(:disabled)):hover { background:var(--main); color:var(--main-ink) }
 }
 button[aria-pressed="true"]:focus-visible, a[aria-current="page"]:focus-visible { outline-offset:3px; outline-color:var(--main) }
 html { scroll-padding-top:7rem }
@@ -47,6 +47,7 @@ html { scroll-padding-top:7rem }
 .dashboard-options>div>b { flex:1 1 10rem; color:var(--ink) }
 .dashboard-options label { display:flex; align-items:center; gap:.28rem; font-size:.87rem }
 .dashboard-options button { min-width:2.3rem }
+.dashboard-options input[type=checkbox] { flex:none; width:1rem; height:1rem; min-height:0; margin:0; padding:0; accent-color:var(--main) }
 .dashboard-section { display:flow-root; margin-bottom:.65rem; min-width:0 }
 .dashboard-section .stops .head button { display:inline-flex; width:auto; padding:.4rem .7rem; min-height:2.2rem }
 .dashboard-section .newbar { margin-top:.65rem }
@@ -96,7 +97,7 @@ html { scroll-padding-top:7rem }
 .dashboard-config summary small { margin-inline-start:.5rem; font-weight:400 }
 .dashboard-layout { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); align-items:start; gap:.85rem; padding-block:.35rem }
 .dashboard-slot { grid-column:1/-1; min-width:0 }
-.dashboard-slot.pair { grid-column:auto }
+.dashboard-slot.dashboard-paired { grid-column:auto }
 .dashboard-section { margin:0 }
 .dashboard-section-top { display:flex; align-items:center; justify-content:space-between; gap:.4rem; color:var(--soft); font-size:.78rem; font-weight:600; margin-bottom:.3rem }
 .dashboard-fold { font-size:.76rem; color:var(--main); min-height:2rem; padding-inline:.5rem }
@@ -109,7 +110,7 @@ html { scroll-padding-top:7rem }
 .dashboard-section:has(.dashboard-content[hidden]) .dashboard-section-top { margin:0 }
 :root[data-density="compact"] .dashboard-layout { gap:.55rem }
 .schedule-preview { padding:.5rem .65rem; border:1px solid var(--line); border-radius:.75rem }
-@media(max-width:860px) { .dashboard-layout { grid-template-columns:minmax(0,1fr) } .dashboard-slot.pair { grid-column:1/-1 } }
+@media(max-width:860px) { .dashboard-layout { grid-template-columns:minmax(0,1fr) } .dashboard-slot.dashboard-paired { grid-column:1/-1 } }
 
 /* Search and deferred notices. */
 .search-input { display:flex; align-items:center; gap:.45rem; min-width:0 }
@@ -142,6 +143,12 @@ html { scroll-padding-top:7rem }
 .app-tools { top:var(--dock-height,3.7rem) }
 html { scroll-padding-top:calc(var(--dock-height,3.7rem) + var(--toolbar-height,3.3rem) + .5rem) }
 #full-day { scroll-margin-top:0 }
+@media(min-width:1001px) {
+  .peek,.setnav { top:calc(var(--dock-height,3.7rem) + var(--toolbar-height,3.3rem) + .5rem) }
+}
+@media (min-width:861px) and (max-width:1000px) {
+  .setnav { top:calc(var(--toolbar-height,3.3rem) + .5rem) }
+}
 main { padding-bottom:max(2rem,calc(var(--run-height,0px) + 1.5rem)) }
 body:has(nav.dock) #toast { bottom:calc(var(--run-height,0px) + .75rem); flex-wrap:wrap }
 .drawer { max-height:min(88dvh,calc(100dvh - env(safe-area-inset-top))) }

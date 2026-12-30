@@ -795,7 +795,8 @@ dialog.paper { width:min(28rem,calc(100vw - 1.25rem)); padding:1.4rem 1.5rem; bo
 .fold summary:after { content:""; width:.5rem; height:.5rem; border:solid var(--soft); border-width:0 2px 2px 0; rotate:45deg; translate:0 -.15rem }
 .fold[open] summary:after { rotate:225deg; translate:0 .1rem }
 .fold>.panel { margin:.6rem 0 0; padding:0; background:none; box-shadow:none }
-.fold>.panel>:is(.head,h2) { display:none }
+.fold>.panel>h2,.fold>.panel>.head>h2 { display:none }
+.fold>.panel>.head:not(:has(>:not(h2))) { display:none }
 .addfix { position:fixed; z-index:20; right:1rem; bottom:calc(5.6rem + env(safe-area-inset-bottom)); border-radius:2rem; box-shadow:0 .4rem 1.2rem #0006 }
 @media(max-width:860px) {
   .moneycols { grid-template-columns:minmax(0,1fr) }
@@ -803,8 +804,19 @@ dialog.paper { width:min(28rem,calc(100vw - 1.25rem)); padding:1.4rem 1.5rem; bo
   .cash .tabs { flex-wrap:nowrap; margin-inline:-1rem; padding-inline:1rem; scroll-snap-type:x proximity }
   .cash .tabs button { scroll-snap-align:center }
 }
+.addsheet header { grid-template-columns:minmax(0,1fr) auto }
 .addsheet header .x { margin-left:auto }
-.addsheet .spendform { display:grid; grid-template-columns:minmax(0,1fr) 6rem auto; gap:.5rem }
+.addsheet .spendform { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,6rem); gap:.5rem }
+.addsheet .spendform button { grid-column:1/-1 }
+
+/* The buying/expense form can also sit inside a narrow desktop column. */
+.panel.buy { container-type:inline-size }
+@container (max-width:20rem) {
+  .buy form { grid-template-columns:minmax(0,1fr) minmax(0,5.6rem) }
+  .buy form > button { grid-column:1/-1 }
+  .buy li { flex-wrap:wrap }
+  .buy .check { flex:1 1 9rem }
+}
 
 /* ---------- payday plan and what-if ---------- */
 .pots { display:grid; gap:.9rem; margin:1rem 0 0; padding:0; list-style:none }
@@ -861,15 +873,16 @@ dialog.paper { width:min(28rem,calc(100vw - 1.25rem)); padding:1.4rem 1.5rem; bo
 .fundform { grid-template-columns:minmax(0,1fr) auto; margin-top:.8rem }
 .fundcard .lens { margin-top:.8rem }
 .fundcard>.small { margin-top:.7rem }
-.tripstrip { flex-wrap:nowrap }
-.tripstrip p { flex:1 1 0; min-width:0 }
+.tripstrip { flex-wrap:wrap }
+.tripstrip p { flex:1 1 9rem; min-width:0 }
 .strip.tripstrip .row { flex:none; width:auto }
 
 /* putting things right: names that open the small window, and the day an expense belongs to */
 .asname { background:none; border:0; padding:.3rem 0; min-height:0; text-align:left; font:inherit; font-weight:400; color:inherit; cursor:pointer }
 .asname:hover, .asname:hover b { text-decoration:underline; text-underline-offset:.2em }
 .whenday { margin:.6rem 0 0; align-items:center; gap:.35rem }
-.ebody .lens.whenday { grid-template-columns:auto auto minmax(8.6rem,1fr); margin-top:.6rem }
+.ebody .lens.whenday { display:flex; flex-wrap:wrap; margin-top:.6rem }
+.ebody .whenday input { flex:1 1 8.6rem; max-width:100% }
 .whenday input { width:auto; min-width:0; min-height:2rem; padding:.2rem .55rem; font-size:.84rem }
 .bills li:has(.paidnote) { flex-wrap:wrap }
 .bills li .paidnote { flex-basis:100%; margin:0 0 .4rem; font-size:.84rem }

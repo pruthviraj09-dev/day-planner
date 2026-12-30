@@ -61,7 +61,7 @@ export function DashboardLayout({ sections, revealed }: { sections: Record<Dashb
   const ids = dashboardOrder().filter(id => !dashboardHidden(id) || id === revealed)
   return <div className="dashboard-layout">{ids.map((id, i) => {
     const paired = (id === 'schedule' && ids[i + 1] === 'tracking') || (id === 'tracking' && ids[i - 1] === 'schedule')
-    return <div key={id} className={paired ? `dashboard-slot pair ${id}` : 'dashboard-slot'}><DashboardSection id={id} reveal={revealed === id}>{sections[id]}</DashboardSection></div>
+    return <div key={id} className={paired ? 'dashboard-slot dashboard-paired' : 'dashboard-slot'}><DashboardSection id={id} reveal={revealed === id}>{sections[id]}</DashboardSection></div>
   })}</div>
 }
 
