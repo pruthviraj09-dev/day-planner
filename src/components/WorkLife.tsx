@@ -1,7 +1,7 @@
 'use client'
 import { useRouter } from 'next/navigation'
 import { clock, fmt, nowMin, span, today } from '@/lib/time'
-import { cheer, prefs, setPrefs } from '@/lib/store'
+import { cheer, prefs, setPrefs, setUI } from '@/lib/store'
 import { askLeft, LATE, lateWeek, meter, setLeft, skipLeft, stillAtIt, warn, warned, type State } from '@/lib/worklife'
 import type { Pose } from '@/lib/me'
 import { Me } from './Me'
@@ -17,7 +17,7 @@ const LOOK: Record<State, [string, string, Pose]> = {
 export function LeftAsk() {
   const q = askLeft(); if (!q) return null
   const now = q.k === today(), gone = now ? nowMin() - q.end : 999, opts = [30, 60, 120, 180].filter(m => m <= gone + 10)
-  const set = (by: number) => { setLeft(q.k, q.end + by); cheer(by < LATE ? 'On time. The evening is all yours. 🌇' : by < 120 ? 'Noted. Now close the laptop, please. 💛' : 'That was a long one. Be good to yourself tonight. 💛', by < LATE ? 'happy' : 'sleepy') }
+  const set = (by: number) => { setLeft(q.k, q.end + by); if (now && by >= LATE) setUI({ shift: { k: q.k, why: 'work', from: q.end, at: q.end + by } }); cheer(by < LATE ? 'On time. The evening is all yours. 🌇' : by < 120 ? 'Noted. Now close the laptop, please. 💛' : 'That was a long one. Be good to yourself tonight. 💛', by < LATE ? 'happy' : 'sleepy') }
   return <section className="strip"><Me p="work" className="face tall" /><p><b>{now ? 'When did you finish work?' : 'When did you finish work yesterday?'}</b><span className="soft">The plan was {clock(q.end)}.</span></p>
     <div className="row"><button className="main" onClick={() => set(0)}><Sym n="done" />On time</button>{opts.map(m => <button key={m} className="quiet" onClick={() => set(m)}>{span(m)} later{m === 180 ? ' or more' : ''}</button>)}{now && <button className="quiet" onClick={() => { stillAtIt(q.k); cheer('Okay. I will ask again in 45 minutes. ⏰', 'smirk') }}>Still working</button>}<button className="quiet" onClick={() => skipLeft(q.k)}>Skip</button></div></section>
 }

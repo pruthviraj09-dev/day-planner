@@ -1,9 +1,9 @@
 import { add, date, SLEEP, span, today } from './time'
-import { blocks, day, habitDone, habits, isOff, plan, prefs } from './store'
+import { blocks, day, habitDone, habitDue, habits, isOff, plan, prefs } from './store'
 import { cat } from './engine'
 import { planned } from './slipped'
 import { quits, slipOn } from './quit'
-import { money, spends } from './money'
+import { allSpends, money, spends } from './money'
 import { litres } from './water'
 
 /* Looks for things that go together. A link is only told when it is clear enough that luck is an unlikely reason,
@@ -19,12 +19,12 @@ export function facts(): Fact[] {
     if (d.slept) { f.sleep = d.slept[1] - d.slept[0]; f.late = d.slept[0] - planned(k)[0] >= 30 }
     if (d.mood) f.mood = d.mood
     if (!last) { // today is not over, so its totals would be wrong
-      if (k >= first) f.spend = spends().filter(s => s.k === k).reduce((s, x) => s + x.p, 0)
+      if (k >= first && !allSpends().some(s => s.trip && s.k === k)) f.spend = spends().filter(s => s.k === k).reduce((s, x) => s + x.p, 0)
       if (marked.length >= 3) { f.done = marked.filter(o => o.d).length / marked.length; f.move = b.some(o => o.d && cat(o.t) === 'health'); f.drift = !!d.slip?.length }
       if (d.litres != null) f.water = litres(d) >= (prefs().bottles ?? 5)
       if (marked.length >= 3) f.focus = (d.focus ?? []).reduce((s, x) => s + x[1], 0) >= 25
     }
-    for (const h of habits()) if (h.days.includes(date(k).getDay()) && !last) f.habit[h.id] = habitDone(h.id, k)
+    for (const h of habits()) if (habitDue(h, k) && !last) f.habit[h.id] = habitDone(h.id, k)
     for (const q of quits()) if (q.from <= k && !last) f.bad[q.id] = !!slipOn(q.id, k)
     out.push(f)
   }

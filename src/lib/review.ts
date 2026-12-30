@@ -1,10 +1,10 @@
 import { add, date, today } from './time'
 import { plan, prefs } from './store'
 import { buys, monthOf, nextMonth } from './buy'
-import { bills, budgetOf, dueDay, money, perMonth, settled, spends, unpaid, type Charge } from './money'
+import { allSpends, bills, budgetOf, dueDay, money, perMonth, settled, spends, unpaid, type Charge } from './money'
 
 export const monthBefore = (m: string) => { const y = +m.slice(0, 4), n = +m.slice(5); return n === 1 ? `${y - 1}-12` : `${y}-${String(n - 1).padStart(2, '0')}` }
-export type Entry = { t: string; p: number; d: string; kind: 'Bills' | 'Subscriptions' | 'Buying list' | 'Daily expenses'; late?: boolean; sub?: boolean; /** set for things noted by hand, which can be removed */ id?: string }
+export type Entry = { t: string; p: number; d: string; kind: 'Bills' | 'Subscriptions' | 'Buying list' | 'Daily expenses' | 'Trips and festivals'; late?: boolean; sub?: boolean; /** set for things noted by hand, which can be removed */ id?: string }
 /** Every payment ever made, in one list. */
 function every(): Entry[] {
   return [...bills().flatMap(b => settled(b).map(x => ({ t: b.t, p: x.p, d: x.d, kind: b.sub ? 'Subscriptions' as const : 'Bills' as const, sub: b.sub, late: x.d > (x.k ?? dueDay(b, x.m)) }))),
@@ -39,7 +39,7 @@ function tip(r: { spent: number; budget: number; over: boolean; late: string[]; 
 }
 /** A whole year, day by day: what was spent and which bills are still coming. Shades go by rank, so one big rent does not make every other day look empty. */
 export function yearOf(y: number) {
-  const t = today(), all = every(), days = new Map<string, Entry[]>(), ahead = new Map<string, Charge[]>(), months = Array<number>(12).fill(0)
+  const t = today(), all: Entry[] = [...every(), ...allSpends().filter(x => x.trip).map(x => ({ t: x.t, p: x.p, d: x.k, kind: 'Trips and festivals' as const, id: x.id }))], days = new Map<string, Entry[]>(), ahead = new Map<string, Charge[]>(), months = Array<number>(12).fill(0)
   for (const e of all) if (+e.d.slice(0, 4) === y) { days.set(e.d, [...(days.get(e.d) ?? []), e]); months[+e.d.slice(5, 7) - 1] += e.p }
   for (const c of bills().flatMap(b => unpaid(b, `${y}-12-31`))) if (+c.k.slice(0, 4) === y) ahead.set(c.k, [...(ahead.get(c.k) ?? []), c])
   const sums = [...days.values()].map(l => l.reduce((s, x) => s + x.p, 0)).sort((a, b) => a - b), start = all.map(e => e.d).sort()[0], total = months.reduce((s, x) => s + x, 0)

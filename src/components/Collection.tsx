@@ -13,6 +13,10 @@ import { LevelCard } from './Levels'
 import { Me } from './Me'
 import { Pig } from './Piggy'
 import { piggy } from '@/lib/piggy'
+import { shelf } from '@/lib/shelf'
+import { holdings } from '@/lib/invest'
+import { RoomCat } from './Cat'
+import { TreePic } from './Tree'
 import { Art } from './Art'
 
 export function Room() {
@@ -39,7 +43,7 @@ export function Room() {
   })
   const goal = keys.some(k => goalsOf(monday(k)).some(g => day(k).b?.some(b => b.id === g.b && b.d)))
   const seasonOf = (k: string) => Math.floor((date(k).getMonth() + 1) % 12 / 3)
-  const pig = piggy()
+  const pig = piggy(), cooling = shelf()
   const seasons = ['Snow globe','Blossom','Sunshine','Maple']
   const collection = new Set(keys.filter(recorded).map(seasonOf))
   const season = seasonOf(today())
@@ -67,6 +71,9 @@ export function Room() {
         const poses: Pose[] = ['coffee', 'hi', 'game', 'music', 'adore', 'sleepy']
         setActivity(poses[(poses.indexOf(activity) + 1) % poses.length])
       }}><Me key={activity} p={activity} /></button>
+      <RoomCat />
+      {holdings().length > 0 && <div className="roomtree"><TreePic /></div>}
+      {cooling.length > 0 && <div className="coolshelf" aria-label={`Cooling off: ${cooling.map(x => x.t).join(', ')}`}>{cooling.slice(0, 3).map(x => <span key={x.id}>📦</span>)}</div>}
       {visible('Books') && <div className="shelf" />}
       {visible('Weights') && <div className="weights" />}
       {visible('Armchair') && <div className="chair" />}

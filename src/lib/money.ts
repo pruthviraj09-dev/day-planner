@@ -7,11 +7,14 @@ export type Bill = { id: string; t: string; p: number; due: number; every: numbe
 /** The day it was paid, how much, and the day it was due. */
 export type Paid = { d: string; p: number; k?: string }
 export type Charge = { b: Bill; m: string; k: string; p: number }
-export type Spend = { id: string; t: string; p: number; k: string }
+export type Spend = { id: string; t: string; p: number; k: string; /** the trip or festival it belongs to, see trips.ts */ trip?: string }
 export const EVERY: [number, string][] = [[1, 'Every month'], [2, 'Every 2 months'], [3, 'Every 3 months'], [6, 'Every 6 months'], [12, 'Every year'], [0, 'Just once']]
 
 export const bills = (): Bill[] => saved<Bill[]>('bills') ?? []
-export const spends = (): Spend[] => saved<Spend[]>('spent') ?? []
+/** Everything noted by hand, trips included. */
+export const allSpends = (): Spend[] => saved<Spend[]>('spent') ?? []
+/** The normal month only. Budget, forecast, limits and the piggy bank go by this, so a trip never touches them. */
+export const spends = () => allSpends().filter(x => !x.trip)
 const set = (items: Bill[]) => put('bills', { items })
 const gap = (a: string, b: string) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + +b.slice(5) - +a.slice(5)
 
@@ -45,12 +48,18 @@ export const editBill = (id: string, f: Form) => set(bills().map(b => {
   return { ...old, ...plan(f), ...(same ? { due: b.due, from: b.from } : {}) }
 }))
 export const pay = (c: Charge, p = c.p) => set(bills().map(b => b.id === c.b.id ? { ...b, paid: { ...b.paid, [c.m]: { d: today(), p, k: c.k } } } : b))
+/** Puts the paid amount right afterwards. */
+export const repay = (id: string, m: string, p: number) => set(bills().map(b => { if (b.id !== id) return b; const x = keep(b); return x.paid?.[m] ? { ...x, paid: { ...x.paid, [m]: { ...x.paid[m], p } } } : b }))
+/** Different every month, so it is worth asking how much it was: by its name, or because it was before. */
+export const varies = (b: Bill) => /electric|power|water|\bgas\b|credit|\bcard\b|utilit/i.test(b.t) || new Set(Object.values(b.paid ?? {}).map(x => x.p)).size > 1
 export const stopBill = (id: string) => set(bills().map(b => b.id === id ? { ...keep(b), off: today() } : b))
 /** Still running: not stopped, and not a one-time bill that is paid. */
 export const running = (sub: boolean) => bills().filter(b => !b.off && !!b.sub === sub && next(b)).sort((a, b) => next(a)!.k.localeCompare(next(b)!.k))
 export const perMonth = (l: Bill[]) => l.reduce((s, b) => s + (b.every ? b.p / b.every : 0), 0)
 
-export const addSpend = (t: string, p: number, k = today()) => put('spent', { items: [...spends(), { id: uid(), t: t.trim(), p, k }] })
+export const addSpend = (t: string, p: number, k = today(), trip?: string) => put('spent', { items: [...allSpends(), { id: uid(), t: t.trim(), p, k, ...(trip ? { trip } : {}) }] })
+/** Corrects a note. `trip` null means the normal month. */
+export const editSpend = (id: string, f: { t: string; p: number; k: string; trip: string | null }) => put('spent', { items: allSpends().map(x => x.id === id ? { id, t: f.t.trim() || x.t, p: f.p, k: f.k, ...(f.trip ? { trip: f.trip } : {}) } : x) })
 export type Usual = { t: string; /** the usual price, once it was noted twice */ p?: number }
 /** The price noted most often lately. When they all differ, the middle one, or the newest of two. */
 function usualPrice(all: number[]): number | undefined {
@@ -65,12 +74,12 @@ export function usualSpends(): Usual[] {
   const mine = [...n.values()].sort((a, b) => b.l.length - a.l.length).map(({ t, l }): Usual => ({ t, p: usualPrice(l) }))
   return [...mine, ...['Lunch', 'Coffee', 'Taxi', 'Groceries', 'Snacks'].filter(t => !n.has(t.toLowerCase())).map((t): Usual => ({ t }))].slice(0, 5)
 }
-export const dropSpend = (id: string) => put('spent', { items: spends().filter(x => x.id !== id) })
+export const dropSpend = (id: string) => put('spent', { items: allSpends().filter(x => x.id !== id) })
 
 /** Each month keeps the budget it had; a new one starts from the month it was set in. */
 const budgets = () => saved<Record<string, number>>('budget') ?? {}
 export const budgetOf = (m: string) => { const k = Object.keys(budgets()).filter(x => x <= m).sort().pop(); return k ? budgets()[k] : 0 }
-export const setBudget = (n: number) => put('budget', { items: { ...budgets(), [monthOf(today())]: n } })
+export const setBudget = (n: number, m = monthOf(today())) => put('budget', { items: { ...budgets(), [m]: n } })
 
 /** Where this month's money went, what is still to come, and what is left of the budget. */
 export function month(m = monthOf(today())) {

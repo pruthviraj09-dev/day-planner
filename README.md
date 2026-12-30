@@ -20,6 +20,15 @@ A Next.js planner for a 9-hours-a-day, 5-days-a-week job. Data is saved in the b
 - `src/components/Splurge.tsx` is the character stepping in when something is too big for the month (`fit` in `budget.ts` decides).
 - `src/lib/piggy.ts` and `src/components/Piggy.tsx` are the piggy bank: skipped things and days under the daily amount fill it, and he smashes it when the goal is reached.
 - `src/lib/thief.ts` and `src/components/Thief.tsx` are the bedtime thief: he turns up when something would run past bedtime and shows the sleep it costs.
+- `src/lib/late.ts` lays the rest of the day out again after a late start or late work, and finds what is still open when you run late. It only proposes. `components/Fix.tsx` is the window that corrects an expense, a price or a bill.
+- `src/lib/known.ts` is the one list of activities the planner recognises by name, with the icon, picture and colour. Add a line there to teach it a new one.
+- `src/lib/early.ts` works out what can move up when something is finished before its time. It asks first, and fixed things and meals stay.
+- `src/lib/trips.ts` gives a trip or festival its own budget. `spends()` in `money.ts` leaves its expenses out, `allSpends()` has everything.
+- `src/lib/free.ts` counts days without spending, and only the ones you confirmed. `src/lib/fund.ts` works out how many months your savings would last.
+- `src/lib/payday.ts` splits a salary into bills, savings, investing and daily life, and sets the budget of that month. It moves no money.
+- `src/lib/invest.ts` keeps count of what you invested, where and when. You type the values yourself; no prices are looked up.
+- `src/lib/shelf.ts` holds big purchases for 3 days, `src/lib/detective.ts` asks about unused subscriptions, `src/lib/cat.ts` is the cat that lives on your sleep, `src/lib/rain.ts` finds a dry time, and `src/lib/letters.ts` keeps letters to yourself.
+- `src/lib/acts.ts` puts in what was tapped on a phone reminder; `src/app/api/act` receives the tap.
 - `src/lib/budget.ts` works out what is safe to spend today, where the month will end, and which category a payment belongs to.
 - `src/lib/track.ts` checks in when a planned block started and you gave no sign, gets stricter when ignored, and remembers what distracted you. When you stay on it, it cheers instead.
 - `src/lib/review.ts` makes the monthly money review. It is ready on the 1st.
@@ -47,7 +56,7 @@ A Next.js planner for a 9-hours-a-day, 5-days-a-week job. Data is saved in the b
 
 These reach your phone even when the planner is closed. They need the steps above to be done first.
 
-1. **Supabase, SQL Editor:** paste and run `supabase/migrations/20261229000001_reminders.sql`.
+1. **Supabase, SQL Editor:** paste and run `supabase/migrations/20261229000001_reminders.sql`, then `supabase/migrations/20261230000000_reminder_buttons.sql` (the buttons on a reminder; without it reminders still arrive, only without buttons).
 2. On your computer run `npm install`, then `node tools/keys.mjs https://your-address.vercel.app`. It prints everything for the next two steps. Do not share it.
 3. **Vercel:** add the three values under Environment Variables and redeploy.
 4. **Supabase, SQL Editor:** run the three printed lines. They tell the database your address and the shared secret.

@@ -4,7 +4,7 @@ import { fmt } from '@/lib/time'
 import { Me } from './Me'
 import { Sym } from './Sym'
 
-const Medal = ({ b, off }: { b: Badge; off?: boolean }) => <span className={`medal ${off ? 'off' : ''}`} style={{ '--c': b.c } as React.CSSProperties} aria-hidden="true"><svg viewBox="0 0 100 100"><path d={RAYS} /><circle cx="50" cy="50" r="34" /></svg><i>{b.e}</i></span>
+export const Medal = ({ b, off }: { b: Badge; off?: boolean }) => <span className={`medal ${off ? 'off' : ''}`} style={{ '--c': b.c } as React.CSSProperties} aria-hidden="true"><svg viewBox="0 0 100 100"><path d={RAYS} /><circle cx="50" cy="50" r="34" /></svg><i>{b.e}</i></span>
 const RAYS = Array.from({ length: 32 }, (_, i) => { const r = i % 2 ? 41 : 48, a = i / 32 * Math.PI * 2; return `${i ? 'L' : 'M'}${(50 + r * Math.sin(a)).toFixed(1)} ${(50 - r * Math.cos(a)).toFixed(1)}` }).join('') + 'Z'
 export function BadgeCard() {
   const got = earned(), p = progress(), l = [...BADGES].sort((a, b) => +!!got[b.id] - +!!got[a.id])

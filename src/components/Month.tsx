@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { add, date, fmt, span, today } from '@/lib/time'
-import { blocks, day, habitDone, habits, plan } from '@/lib/store'
+import { blocks, day, habitDone, habitDue, habits, plan } from '@/lib/store'
 import { good } from '@/lib/engine'
 import { lastDay, monthOf, nextMonth } from '@/lib/buy'
 import { monthBefore } from '@/lib/review'
@@ -17,7 +17,7 @@ const size = (m: string) => date(lastDay(m)).getDate()
 const facts = (m: string) => {
   const ks = Array.from({ length: size(m) }, (_, i) => add(m + '-01', i)).filter(k => k <= today() && k >= plan()!.from), b = ks.map(k => ({ k, b: blocks(k) }))
   return { ks, done: b.reduce((s, x) => s + x.b.filter(o => o.d).length, 0), missed: b.reduce((s, x) => s + x.b.filter(o => o.x).length, 0), good: b.filter(x => good(x.b)).length, focus: ks.reduce((s, k) => s + (day(k).focus ?? []).reduce((a, f) => a + f[1], 0), 0), off: ks.reduce((s, k) => s + slips(k).length, 0),
-    kept: habits().map(h => ({ t: h.t, due: ks.filter(k => h.days.includes(date(k).getDay())).length, done: ks.filter(k => habitDone(h.id, k)).length })).filter(h => h.due) }
+    kept: habits().map(h => ({ t: h.t, due: ks.filter(k => habitDue(h, k)).length, done: ks.filter(k => habitDone(h.id, k)).length })).filter(h => h.due) }
 }
 export const hasMonthReport = (m: string) => !!plan() && lastDay(m) >= plan()!.from
 /** The whole month: plans, sleep, habits and what to stop. */

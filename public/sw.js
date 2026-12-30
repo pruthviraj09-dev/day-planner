@@ -26,12 +26,20 @@ self.addEventListener('fetch', e => {
     return r
   })())
 })
+/* The buttons under a reminder. Android shows two at most, iPhones none. */
+const BUTTONS = { t: [['later', '10 more minutes'], ['skip', 'Skip it']], e: [['done', 'Done'], ['skip', 'Missed it']], spent: [['none', 'Nothing today'], ['open', 'Note it']] }
+const buttons = d => { const kind = String(d.tag ?? '').replace(/^z:/, '').split(':')[1] ?? '', l = !d.token ? [] : BUTTONS[kind] ?? (/^[te]/.test(kind) ? BUTTONS[kind[0]] : []); return l.map(([action, title]) => ({ action, title })) }
 /* Reminders, sent by /api/remind. They arrive even when the planner is closed. */
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data?.json() ?? {} } catch { /* show something anyway: the browser expects it */ }
-  e.waitUntil(self.registration.showNotification(d.title || 'Your planner', { body: d.body || '', tag: d.tag, icon: '/app-192.png', badge: '/badge.png', data: { url: /^\/[a-z]*$/.test(d.url) ? d.url : '/' } }))
+  e.waitUntil(self.registration.showNotification(d.title || 'Your planner', { body: d.body || '', tag: d.tag, icon: '/app-192.png', badge: '/badge.png', actions: buttons(d), data: { token: d.token, url: /^\/[a-z]*$/.test(d.url) ? d.url : '/' } }))
 })
 self.addEventListener('notificationclick', e => {
-  e.notification.close(); const url = new URL(e.notification.data?.url ?? '/', location.origin).href
+  e.notification.close(); const { token } = e.notification.data ?? {}
+  if (token && ['done', 'skip', 'none', 'later'].includes(e.action)) return e.waitUntil((async () => {
+    const ok = await fetch('/api/act', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, act: e.action }) }).then(async r => r.ok && (await r.json()).ok).catch(() => false)
+    if (!ok) await self.registration.showNotification('That did not get through', { body: 'Tap to open the planner and do it there.', icon: '/app-192.png', badge: '/badge.png', data: { url: '/' } })
+  })())
+  const url = new URL(e.notification.data?.url ?? '/', location.origin).href
   e.waitUntil((async () => { const l = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }), c = l[0]; if (!c) return self.clients.openWindow(url); await c.focus(); if (c.url !== url) await c.navigate(url).catch(() => {}) })())
 })

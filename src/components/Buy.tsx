@@ -11,7 +11,7 @@ import { Me } from './Me'
 import { Sym } from './Sym'
 
 const name = (m: string) => fmt(m + '-01', { month: 'long' })
-const bought = (b: Buy) => { patchBuy(b.id, { d: today() }); cheer(inMonth(monthOf(today())).some(x => !x.d) ? `${b.t}, bought. 🛍️` : 'Everything on your buying list is done. 🛍️', 'shop') }
+const bought = (b: Buy) => { patchBuy(b.id, { d: today() }); cheer(inMonth(monthOf(today())).some(x => !x.d) ? `${b.t}, bought. 🛍️` : 'Everything on your buying list is done. 🛍️', 'shop'); if (!b.p) setUI({ fix: { kind: 'cost', id: b.id } }) }
 /** Buying needs time too: this offers free times for it. */
 const useFind = () => { const r = useRouter(); return (b: Buy) => { setUI({ sel: today(), open: null, ask: { task: { t: `Buy ${b.t}`, m: 45, k: null, start: null, lo: 0, hi: 1440 } } }); r.push('/') } }
 
@@ -28,6 +28,8 @@ export function BuyList({ m }: { m: string }) {
     {!l.length && <p className="soft">Things you want to get by {fmt(lastDay(m), { day: 'numeric', month: 'long' })}. I will remind you before the month ends.</p>}
     {l.length > 0 && <ul>{l.map(b => <li key={b.id}><label className="check"><input type="checkbox" checked={!!b.d} onChange={() => b.d ? patchBuy(b.id, { d: undefined }) : bought(b)} />
       <span><b className={b.d ? 'got' : ''}>{emoji('buy ' + b.t)} {b.t}</b>{(b.p || b.d || b.m < cur) && <span className="soft">{[b.p && money(b.p), b.d ? `bought ${fmt(b.d, { day: 'numeric', month: 'short' })}` : b.m < cur && `left from ${name(b.m)}`].filter(Boolean).join(', ')}</span>}</span></label>
+      {b.d && !b.p && <button className="tell" onClick={() => setUI({ fix: { kind: 'cost', id: b.id } })}>What did it cost?</button>}
+      <button className="x" aria-label={`Change ${b.t}`} title="Change" onClick={() => setUI({ fix: { kind: 'buy', id: b.id } })}><Sym n="edit" size={18} /></button>
       {b.id === big && <button className="toobig" aria-label={`${b.t} is over budget. See what you can do`} onClick={() => setUI({ splurge: { t: b.t, p: b.p!, m, id: b.id } })}><Me p="shocked" /><span>Over budget</span></button>}
       {!b.d && <button className="x" aria-label={`Find a time to buy ${b.t}`} title="Find a time" onClick={() => find(b)}><Sym n="find" size={18} /></button>}
       <button className="x" aria-label={`Remove ${b.t}`} title="Remove" onClick={() => change(() => dropBuy(b.id), 'Removed.')}><Sym n="x" size={18} /></button></li>)}</ul>}

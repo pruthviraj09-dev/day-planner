@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { say, setPrefs } from '@/lib/store'
 import { cloud, explain, online, remindHere, setCloud, testReminder } from '@/lib/cloud'
 import { look, push } from '@/lib/push'
-import { lead, RINGS, rings } from '@/lib/ring'
+import { lead, RINGS, rings, setRing } from '@/lib/ring'
 import { Sym } from './Sym'
 
 /** Reminders that arrive on this device even when the planner is closed. */
@@ -21,7 +21,7 @@ export function Reminders() {
             : s === 'blocked' ? <p className="tip gapt">Notifications are blocked for this page. Allow them in your browser’s settings for this site, then reload.</p>
               : <div className="row gapt">{s === 'on' ? <><button className="quiet" onClick={test}><Sym n="bell" />Send a test</button><button className="quiet" disabled={busy} onClick={() => flip(false)}>Turn off here</button></> : <button className="main" disabled={busy || s === 'wait'} onClick={() => flip(true)}><Sym n="bell" />{busy ? 'One moment…' : 'Turn on reminders'}</button>}</div>}
     {err && <p className="hot gapt" role="alert">{err}</p>}
-    {ready && s === 'on' && <><fieldset className="kinds"><legend>What should I remind you of?</legend>{RINGS.map(([id, n, how]) => <label key={id} className="check"><input type="checkbox" checked={on.includes(id)} onChange={e => setPrefs({ ring: RINGS.map(r => r[0]).filter(x => x === id ? e.target.checked : on.includes(x)) })} /><span>{n}<span className="soft">{how}</span></span></label>)}</fieldset>
+    {ready && s === 'on' && <><fieldset className="kinds"><legend>What should I remind you of?</legend>{RINGS.map(([id, n, how]) => <label key={id} className="check"><input type="checkbox" checked={on.includes(id)} onChange={e => setRing(id, e.target.checked)} /><span>{n}<span className="soft">{how}</span></span></label>)}</fieldset>
       {on.includes('tasks') && <div className="row lens gapt" role="group" aria-label="How long before an activity">{[0, 5, 10, 15, 30].map(v => <button key={v} aria-pressed={lead() === v} onClick={() => setPrefs({ lead: v })}>{v ? `${v} min before` : 'On time'}</button>)}</div>}</>}
   </div>
 }

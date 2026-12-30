@@ -9,8 +9,8 @@ import type { Link } from './sync'
 import { due, isRep, reps, type Rep } from './repeat'
 
 export type Later = { id: string; t: string; m: number; text?: string; from?: string }
-export type Habit = { id: string; t: string; m: number; days: number[]; when: 'any' | 'morning' | 'evening' }
-export type Day = { weatherCode?: number; memory?: string; /** tasks ticked off that had no place in the day */ did?: { id: string; t: string; m: number }[]; b?: Block[]; /** the kind of day it was switched to, and what that laid down, see kinds.ts */ tpl?: { id: string; t: string; rest?: boolean; b: Block[] }; /** repeating things taken off this day by hand */ rx?: string[]; /** the minute work really ended; past 1440 is after midnight */ left?: number; /** do not ask about it before this minute */ leftAsk?: number; /** the evening tidy up was put off */ tidy?: boolean; /** by block: how many minutes it really took, see honest.ts */ real?: Record<string, number>; /** already asked how long these took */ timed?: string[]; /** the morning brief was read */ brief?: boolean; /** a Friday that ended with nothing open */ zero?: boolean; /** bad habits given in to, see quit.ts */ bad?: { id: string; n: number; w?: string }[]; /** when you really slept, in minutes from midnight; before it is negative */ slept?: [number, number]; sleepSeen?: boolean; /** by block: the minute it was started and how long it was worked on */ go?: Record<string, [number, number]>; kept?: boolean; h?: string[]; /** 250 ml glasses, from before water was counted in litres */ water?: number; litres?: number; mood?: number; note?: string; big?: string; bigD?: boolean; seen?: boolean; /** the buying reminder was put off for this day */ buySeen?: boolean; billSeen?: boolean; /** said in the evening that nothing was spent */ noSpend?: boolean; /** answers to "are you on it?": block and minute */ ok?: Record<string, number>; /** no questions before this minute */ hold?: number; /** praise already given */ yay?: string[]; /** times you drifted off */ slip?: { m: number; id: string; t: string; w: string }[]; /** daily things skipped on a low energy day */ low?: Block[]; /** timed work: when it ended, and how many minutes */ focus?: [number, number][] }
+export type Habit = { id: string; t: string; m: number; days: number[]; when: 'any' | 'morning' | 'evening'; /** the days it had before it was changed, each until that day, oldest first */ was?: { to: string; days: number[] }[] }
+export type Day = { weatherCode?: number; memory?: string; /** tasks ticked off that had no place in the day */ did?: { id: string; t: string; m: number }[]; b?: Block[]; /** the kind of day it was switched to, and what that laid down, see kinds.ts */ tpl?: { id: string; t: string; rest?: boolean; b: Block[] }; /** repeating things taken off this day by hand */ rx?: string[]; /** the minute work really ended; past 1440 is after midnight */ left?: number; /** do not ask about it before this minute */ leftAsk?: number; /** the evening tidy up was put off */ tidy?: boolean; /** by block: how many minutes it really took, see honest.ts */ real?: Record<string, number>; /** already asked how long these took */ timed?: string[]; /** the morning brief was read */ brief?: boolean; /** a Friday that ended with nothing open */ zero?: boolean; /** bad habits given in to, see quit.ts */ bad?: { id: string; n: number; w?: string }[]; /** when you really slept, in minutes from midnight; before it is negative */ slept?: [number, number]; sleepSeen?: boolean; /** by block: the minute it was started and how long it was worked on */ go?: Record<string, [number, number]>; kept?: boolean; h?: string[]; /** 250 ml glasses, from before water was counted in litres */ water?: number; litres?: number; mood?: number; note?: string; big?: string; bigD?: boolean; seen?: boolean; /** the buying reminder was put off for this day */ buySeen?: boolean; billSeen?: boolean; /** said in the evening that nothing was spent */ noSpend?: boolean; /** the payday plan was put off for this day */ payLater?: boolean; /** the minute the phone says that today's money is nearly gone */ near?: number; /** things that may get wet, already asked about */ dry?: string[]; /** answers to "are you on it?": block and minute */ ok?: Record<string, number>; /** no questions before this minute */ hold?: number; /** praise already given */ yay?: string[]; /** times you drifted off */ slip?: { m: number; id: string; t: string; w: string }[]; /** daily things skipped on a low energy day */ low?: Block[]; /** timed work: when it ended, and how many minutes */ focus?: [number, number][] }
 /** A usual day is a list of blocks; text is how the first version saved it. */
 export type Saved = Block[] | string
 export type Routines = { weekday: Block[]; weekend: Block[] }
@@ -22,7 +22,7 @@ export type Prefs = {
   print?: number
   studio?: string
   prints?: boolean
-   /** false stops the question when work ended */ leaving?: boolean; /** the week the work-life warning was last read */ wl?: string; /** the month whose comic was last read */ comic?: string; /** false stops the question how long something took */ honest?: boolean; /** by name: the length that was turned down */ honestNo?: Record<string, number>; /** badges by id: the day each was earned */ badges?: Record<string, string>; /** badges whose celebration was seen */ badgesSeen?: string[]; /** where the weather is for */ place?: { n: string; la: number; lo: number }; /** what the phone reminds about, see ring.ts */ ring?: string[]; /** minutes before an activity */ lead?: number; /** highest level reached and celebrated */ lvl?: number; /** what the character wears; unset follows the level */ wear?: string; /** the week that was last planned on a Sunday */ planned?: string; /** the year whose story was watched */ story?: number; work: number[]; peak: 'morning' | 'afternoon' | 'evening'; nudge: number; scene: string; /** the week whose report was last read */ report?: string; sound?: string ; /** 1 L bottles of water a day */ bottles?: number; /** remind about the buying list in the last days of a month, 0 for never */ buyDays?: number; /** the month whose money review was last read */ review?: string; /** currency sign */ cur?: string; /** remind this many days before a bill, -1 for never */ billDays?: number; /** how strict the check-ins are, 0 to 3 */ strict?: number; /** may send browser notifications */ tell?: boolean }
+   /** false stops the question when work ended */ leaving?: boolean; /** the week the work-life warning was last read */ wl?: string; /** the month whose comic was last read */ comic?: string; /** false stops the question how long something took */ honest?: boolean; /** by name: the length that was turned down */ honestNo?: Record<string, number>; /** badges by id: the day each was earned */ badges?: Record<string, string>; /** badges whose celebration was seen */ badgesSeen?: string[]; /** where the weather is for */ place?: { n: string; la: number; lo: number }; /** what the phone reminds about, see ring.ts */ ring?: string[]; /** the kinds there were when that was chosen */ ringKnown?: string[]; /** minutes before an activity */ lead?: number; /** highest level reached and celebrated */ lvl?: number; /** what the character wears; unset follows the level */ wear?: string; /** the week that was last planned on a Sunday */ planned?: string; /** the year whose story was watched */ story?: number; work: number[]; peak: 'morning' | 'afternoon' | 'evening'; nudge: number; scene: string; /** the week whose report was last read */ report?: string; sound?: string ; /** 1 L bottles of water a day */ bottles?: number; /** remind about the buying list in the last days of a month, 0 for never */ buyDays?: number; /** the month whose money review was last read */ review?: string; /** currency sign */ cur?: string; /** remind this many days before a bill, -1 for never */ billDays?: number; /** how strict the check-ins are, 0 to 3 */ strict?: number; /** may send browser notifications */ tell?: boolean }
 export type Run = { k: string; id: string; t: string; m: number; end: number; /** not tied to a block */ part?: boolean; rest?: boolean }
 export type Ask = { task: Task; text?: string; skip?: string; day?: string; late?: string; missed?: { k: string; id: string } }
 
@@ -81,6 +81,9 @@ export const ui = {
   /** asks what was done instead of this missed thing */ instead: null as { k: string; id: string; ask?: Ask } | null,
   /** something too big for the month, see fit() in budget.ts; `id` when it is on the list already, `spent` when it is paid */ splurge: null as { t: string; p: number; m: string; id?: string; spent?: boolean } | null,
   /** something that would run past bedtime, see thief.ts */ thief: null as Late | null, /** the piggy bank: about to break, or just broken */ smash: null as 'open' | Won | null,
+  /** finished before its time, see early.ts */ early: null as { k: string; id: string } | null,
+  /** an offer to move the day after a late start or late work, see late.ts */ shift: null as { k: string; why: 'work' | 'wake'; from: number; at: number } | null, /** minutes slept, when that was far too little */ tired: null as { k: string; m: number } | null,
+  /** a small window to correct something about money */ fix: null as { kind: 'spend' | 'buy' | 'cost' | 'bill'; id: string; /** the month of the bill */ m?: string } | null,
   focus: false, /** the week being planned */ week: null as string | null, cheer: null as string | null, /** the face that goes with it */ face: 'ok' as Pose, hop: 0, run: load<Run | null>('-run', null), draft: loadDraft(),
   ack: load<string>('-ack', ''),
 }
@@ -176,7 +179,7 @@ export function withHabits(k: string, b: Block[], now = 0): Block[] {
     if (o) b = o.b
   }
   for (const h of habits()) {
-    if (!h.days.includes(date(k).getDay()) || b.some(x => x.id === 'h' + h.id)) continue
+    if (!habitDue(h, k) || b.some(x => x.id === 'h' + h.id)) continue
     const [lo, hi] = h.when === 'morning' ? [0, 720] : h.when === 'evening' ? [1020, 1440] : [0, 1440]
     const o = onDay({ t: h.t, m: h.m, k, start: null, lo: Math.max(lo, now), hi }, k, { from: b, anytime: true, id: 'h' + h.id }).find(x => x.kind === 'free' || x.kind === 'ease')
     if (o) b = o.b
@@ -187,7 +190,7 @@ export function withHabits(k: string, b: Block[], now = 0): Block[] {
 export function rebuild(k: string) {
   const old = day(k).b
   if (!old) return
-  const mine = old.filter(b => b.n || b.x || isRep(b.id) && (b.d || reps().some(r => 'p' + r.id === b.id && due(r, k))) || b.id[0] === 'h' && (b.d || habits().some(h => 'h' + h.id === b.id && h.days.includes(date(k).getDay()))))
+  const mine = old.filter(b => b.n || b.x || isRep(b.id) && (b.d || reps().some(r => 'p' + r.id === b.id && due(r, k))) || b.id[0] === 'h' && (b.d || habits().some(h => 'h' + h.id === b.id && habitDue(h, k))))
   let b: Block[] = (day(k).tpl?.b ?? usual(k)).map(x => ({ ...x, d: old.some(o => o.d && o.t === x.t && o.a === x.a) }))
   mine.forEach(x => { b = carve(b, x.a, x.z) })
   const low = day(k).low
@@ -195,6 +198,15 @@ export function rebuild(k: string) {
   patchDay(k, { b: (day(k).tpl?.rest ? all : withHabits(k, all)).filter(o => !low?.some(l => l.id === o.id || l.t === o.t && l.a === o.a)) })
 }
 export const rebuildAhead = () => stored().filter(k => k >= today()).forEach(rebuild)
+/** On its days. A change of days only counts from then on, so it never breaks a streak. */
+export const habitDue = (h: Habit, k: string) => (h.was?.find(w => k < w.to)?.days ?? h.days).includes(date(k).getDay())
+/** Changes a habit and keeps its history. Today only gets the new name; days that are laid out already make new room for it. */
+export function editHabit(id: string, p: Pick<Habit, 't' | 'm' | 'days' | 'when'>) {
+  const t = today(), l = habits().map(h => h.id !== id ? h : { ...h, ...p, ...(h.days.slice().sort().join() !== p.days.slice().sort().join() && h.was?.at(-1)?.to !== t ? { was: [...(h.was ?? []), { to: t, days: h.days }] } : {}) })
+  put('habits', { items: l })
+  for (const k of stored().filter(k => k >= t && day(k).b)) patchDay(k, { b: day(k).b!.flatMap(b => b.id !== 'h' + id || b.d || b.x ? [b] : k > t ? [] : [{ ...b, t: p.t }]) })
+  rebuildAhead()
+}
 export const setHabits = (items: Habit[]) => { put('habits', { items }); rebuildAhead() }
 export const setHolidays = (items: Record<string, string>) => {
   const was = holidays(); put('hol', { items })

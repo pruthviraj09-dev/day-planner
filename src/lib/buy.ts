@@ -1,5 +1,5 @@
 import { date, fmt, key, today, uid } from './time'
-import { day, prefs, put, saved } from './store'
+import { blocks, day, later, patchDay, prefs, put, saved, setLater, stored } from './store'
 
 /** Something to buy in a month. `m` is that month (2026-12), `p` a rough price, `d` the day it was bought. */
 export type Buy = { id: string; t: string; m: string; p?: number; d?: string }
@@ -16,12 +16,21 @@ export const total = (l: Buy[]) => l.reduce((s, b) => s + (b.p ?? 0), 0)
 
 export const addBuy = (t: string, m: string, p?: number) => set([...buys(), { id: uid(), t: t.trim(), m, ...(p && p > 0 ? { p } : {}) }])
 export const patchBuy = (id: string, p: Partial<Buy>) => set(buys().map(b => b.id === id ? { ...b, ...p } : b))
+/** A new name, also for the time that was planned to buy it. */
+export function renameBuy(id: string, t: string) {
+  const was = buys().find(b => b.id === id); if (!was) return
+  const old = `buy ${was.t}`.toLowerCase(), fit = (x: { t: string }) => x.t.toLowerCase() === old; patchBuy(id, { t: t.trim() })
+  for (const k of stored()) if (k >= today() && day(k).b?.some(fit)) patchDay(k, { b: blocks(k).map(o => fit(o) ? { ...o, t: `Buy ${t.trim()}` } : o) })
+  if (later().some(fit)) setLater(later().map(l => fit(l) ? { ...l, t: `Buy ${t.trim()}` } : l))
+}
 export const dropBuy = (id: string) => set(buys().filter(b => b.id !== id))
 /** "Buy shoes" done or undone in the schedule also counts on the list. */
 export function buyDone(title: string, k: string, done: boolean) {
   const t = title.match(/^buy (.+)$/i)?.[1].toLowerCase(), b = t && buys().find(x => x.t.toLowerCase() === t && (done ? !x.d : x.d === k))
   if (b) patchBuy(b.id, { d: done ? k : undefined })
 }
+/** Just ticked off in the schedule, and nobody knows what it cost. */
+export const unpriced = (title: string, k: string) => { const t = title.match(/^buy (.+)$/i)?.[1].toLowerCase(); return t ? buys().find(x => x.t.toLowerCase() === t && x.d === k && !x.p) : undefined }
 /** The reminder: what is still open once the month is nearly over. Null when there is nothing to say today. */
 export function buyReminder(): { left: number; items: Buy[]; month: string } | null {
   const k = today(), m = monthOf(k), left = date(lastDay(m)).getDate() - date(k).getDate(), items = inMonth(m).filter(b => !b.d)

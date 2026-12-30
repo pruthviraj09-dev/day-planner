@@ -1,5 +1,5 @@
-import { add, today } from './time'
-import { put, saved } from './store'
+import { add, nowMin, today } from './time'
+import { day, patchDay, put, saved } from './store'
 import { inMonth, lastDay, monthOf, total } from './buy'
 import { bills, budgetOf, month, spends, unpaid } from './money'
 import { aside } from './piggy'
@@ -10,6 +10,12 @@ import { entries, monthBefore, type Entry } from './review'
 export function safe() {
   const s = month(), used = spends().filter(x => x.k === today()).reduce((n, x) => n + x.p, 0), pig = aside(), share = Math.max(0, Math.floor((s.left + used - pig) / s.days))
   return { ...s, used, share, /** already in the piggy bank, see piggy.ts */ pig, now: share - used, /** a day, from tomorrow on; null on the last day */ later: s.days > 1 ? Math.max(0, Math.floor((s.left - pig) / (s.days - 1))) : null }
+}
+
+/** Four fifths of today's share is gone for the first time today: the phone says so in a few minutes, once. Call it after noting an expense. True when it was this one. */
+export function watchToday(): boolean {
+  const s = safe(), k = today(); if (!s.budget || !s.share || day(k).near != null || s.used < s.share * .8) return false
+  patchDay(k, { near: nowMin() + 5 }); return true
 }
 
 /* ---------- forecast ---------- */
@@ -30,6 +36,13 @@ export function forecast() {
   return { path, total: ends, pace, once, budget: s.budget, over: s.budget ? ends - s.budget : 0, /** the day the budget is passed */ passed: s.budget ? path.find(x => x.p > s.budget)?.k ?? null : null, spent: s.spent, left: s.left }
 }
 const days = (a: string, b: string) => { let n = 1; for (let k = a; k < b; k = add(k, 1)) n++; return n }
+
+/** The same month with one more purchase of `p`, made today. Without enough notes there is no line, only the sum of what is known. */
+export function whatIf(p: number) {
+  const s = month(), f = forecast(), was = f?.total ?? s.spent + s.due + s.wish, end = was + p, over = s.budget ? end - s.budget : 0
+  const passed = !s.budget || over < 1 ? null : s.spent + p > s.budget ? today() : f?.path.find(x => x.ahead && x.p + p > s.budget)?.k ?? lastDay(monthOf(today()))
+  return { was, end, over, passed, budget: s.budget, guess: !!f, /** 0 fine, 1 close, 2 over, 3 far over */ level: !s.budget ? 0 : over >= 1 ? over > s.budget * .1 ? 3 : 2 : end > s.budget * .9 ? 1 : 0 }
+}
 
 /* ---------- categories ---------- */
 export const CATS = [['food', '🍽️', 'Food'], ['travel', '🚕', 'Travel'], ['fun', '🎉', 'Fun'], ['shop', '🛍️', 'Shopping'], ['health', '🩺', 'Health'], ['home', '🏠', 'Home and bills'], ['other', '🧾', 'Other']] as const

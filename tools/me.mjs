@@ -30,7 +30,7 @@ function pyjamas(rgb) {
   return rgb
 }
 async function bust(name) {
-  const night = name.startsWith('pj:'), face = await mood(night ? name.slice(3) : name), rgb = night ? pyjamas(face) : face, { data } = await sharp(rgb, { raw: { width: N, height: N, channels: 3 } }).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  const night = name.startsWith('pj:'), face = await mood(name.replace(/^(pj|bare):/, '')), rgb = night ? pyjamas(face) : face, { data } = await sharp(rgb, { raw: { width: N, height: N, channels: 3 } }).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
   const c = cutOut({ data: new Uint8ClampedArray(data), w: N, h: N }), solid = new Uint8Array(c.w * c.h); for (let i = 0; i < solid.length; i++) solid[i] = c.data[i * 4 + 3] > 40 ? 1 : 0
   const { found } = groups(solid, c.w, c.h); let big = 1; found.forEach((f, i) => { if (i && f.n > found[big].n) big = i }); const b = found[big]
   // cutOut trims, so put it back where it was: the body touches the bottom edge and the cap brim is the leftmost part of the head
@@ -67,6 +67,13 @@ const NIGHT = `<path d="M470 700C520 790 590 812 640 800L604 880C540 868 470 812
   + `<g transform="rotate(-6 640 372)"><path d="M392 372q-20 6-34 18M866 366q14 2 26 10" fill="none" stroke="${K}" stroke-width="20" stroke-linecap="round"/><path d="M404 352c70-34 380-38 456-8 26 60-6 118-92 118-60 0-70-42-128-42s-74 46-138 46c-88 0-122-52-98-114z" fill="#fdf3df" ${o}/><path d="M470 398q34 30 72 2M722 390q34 30 72 0" ${thin} stroke-width="11"/><path d="M484 414l-10 16M508 420v18M532 414l8 16M738 406l-8 16M760 412v18M782 404l10 16" ${thin}/></g>`
 const PILLOW = `<path d="M262 838c-26-54 26-74 66-54 140-30 330-30 470 0 42-20 92 4 64 56 24 90 22 170 0 250 6 30-10 40-30 40H290c-24 0-34-14-28-40-24-84-24-170 0-252z" fill="#fff" ${o}/><path d="M318 838q30-22 66-24M806 850q22 24 22 66M330 1010q-6-40 0-80" ${thin}/>${star(560, 880, 1.1, '#ffc22e')}`
 const HUG = NIGHT + PILLOW + sleeve('M130 1140C90 1050 170 1010 262 1000') + sleeve('M985 1140C1030 1050 950 1010 858 1000') + lay(372, 990, -6) + lay(748, 990, 6, -1)
+const flat = (x, y, r, sx = 1) => at(x, y, r, `<g transform="scale(1.12)">${FLAT}</g>`, sx), grip = (x, y, r = 0) => at(x, y, r, `<g transform="scale(1.12)">${GRIP}</g>`)
+/** A checked hat with ear flaps, worn over the cap. */
+const DEER = '#b98a56', HAT = `<g transform="rotate(-6 540 260)"><path d="M262 372C236 180 350 62 536 58 722 62 818 176 806 330 640 268 420 280 262 372z" fill="${DEER}" ${o}/><path d="M400 86C360 180 352 260 362 322M536 58C528 150 528 220 534 282M680 92C716 160 726 220 722 292M270 250C430 170 650 160 796 236" ${thin} opacity=".55"/><path d="M262 372C420 280 640 268 806 330L816 378C650 316 420 330 272 424z" fill="#8a5f34" ${o}/><path d="M560 300C660 290 800 306 884 372 800 396 660 392 566 372z" fill="${DEER}" ${o}/><path d="M270 392C214 470 214 566 262 622 318 600 340 520 330 410z" fill="${DEER}" ${o}/><path d="M500 58q36-40 74 0-36 30-74 0z" fill="#8a5f34" ${o}/></g>`
+const LENS = `<rect x="-20" y="-30" width="40" height="190" rx="18" fill="#8a5a33" ${o}/><circle cx="0" cy="-124" r="104" fill="#dff2ff" fill-opacity=".75" ${o}/><circle cx="0" cy="-124" r="104" fill="none" stroke="${K}" stroke-width="34"/><circle cx="0" cy="-124" r="104" fill="none" stroke="#ffc22e" stroke-width="15"/>${shine('M-56-150q16-40 52-48')}`
+const CANOPY = [[-20, 232, '#f0451f'], [232, 484, '#fdf3df'], [484, 736, '#f0451f'], [736, 988, '#fdf3df'], [988, 1240, '#f0451f']].map(([a, b, f]) => `<path d="M610 24Q${(a + 610) / 2 + (a - 610) * .22} ${90} ${a} 430Q${(a + b) / 2} 350 ${b} 430Q${(b + 610) / 2 + (b - 610) * .22} 90 610 24z" fill="${f}" ${o}/>`).join('')
+const CAN = `<path d="M948 800C948 690 1160 690 1160 830" fill="none" stroke="${K}" stroke-width="42"/><path d="M948 800C948 690 1160 690 1160 830" fill="none" stroke="#2f8f5b" stroke-width="20"/><path d="M930 800L828 700" stroke="${K}" stroke-width="54" stroke-linecap="round"/><path d="M930 800L828 700" stroke="#3fae72" stroke-width="32" stroke-linecap="round"/><ellipse cx="816" cy="690" rx="26" ry="56" transform="rotate(42 816 690)" fill="#2f8f5b" ${o}/><path d="M920 790H1176L1156 968Q1048 992 944 968z" fill="#3fae72" ${o}/><path d="M930 850Q1048 880 1168 850" ${thin} opacity=".5"/>${heart(1070, 908, .9, '#ffc22e')}` + [[770, 760], [742, 836], [800, 830]].map(([x, y]) => `<path d="M${x} ${y}c-22 32-16 54 0 54s22-22 0-54z" fill="#5cbcf0" ${thin}/>`).join('')
+const DROPS = [[60, 560], [150, 760], [40, 900], [1190, 560], [1130, 720], [1215, 860]].map(([x, y]) => `<path d="M${x} ${y}c-30 44-22 72 0 72s30-28 0-72z" fill="#5cbcf0" ${thin}/>`).join('')
 /* ---- scenes: [mood, in front, behind] ---- */
 const SCENE = {
   hi: ['happy', arm('M905 1120C985 1010 975 930 962 850') + open(955, 770, 8)],
@@ -99,6 +106,10 @@ const SCENE = {
   music: ['laughing', at(520, 980, -24, `<path d="M150-30h420v60H150z" fill="#8a5a33" ${o}/><path d="M560-52h110l16 20v64l-16 20H560z" fill="#2b2b33" ${o}/><path d="M160-90c-60-50-100 10-150-30s-190-20-200 120 100 170 200 120 100 20 150-30 60-130 0-180z" fill="#2f8fd6" ${o}/><circle cx="50" cy="0" r="56" fill="#14202c" ${o}/><path d="M-90-12h700M-90 12h700" stroke="#fdf3df" stroke-width="5"/><rect x="-110" y="-46" width="26" height="92" rx="8" fill="#2b2b33"/>`) + arm('M930 1120C1080 1040 1040 900 980 850') + tips(940, 800, 60) + arm('M170 1120C160 1060 330 990 440 980') + fist(470, 985, 70)],
   pjsleepy: ['pj:sleepy', HUG], pjangry: ['pj:angry', HUG], pjhappy: ['pj:happy', HUG],
   smash: ['laughing', arm('M890 1120C1050 1050 1050 910 1000 800') + at(985, 690, 24, `<rect x="-20" y="-190" width="40" height="330" rx="16" fill="#c98a4b" ${o}/><rect x="-128" y="-270" width="256" height="124" rx="24" fill="#c9d3de" ${o}/><path d="M-84-270v124M84-270v124" ${thin}/>${shine('M-50-244h70')}`) + at(968, 762, 24, `<g transform="scale(1.12)">${GRIP}</g>`)],
+  detective: ['bare:smirk', HAT + arm('M890 1120C1040 1050 1040 930 1000 850') + at(985, 700, 14, LENS) + grip(972, 800, 14)],
+  umbrella: ['happy', arm('M890 1120C1010 1070 1000 980 975 900') + grip(952, 850, 4), CANOPY + `<path d="M948 380V960" stroke="${K}" stroke-width="40" stroke-linecap="round"/><path d="M948 380V960" stroke="#8a5a33" stroke-width="18" stroke-linecap="round"/>` + DROPS],
+  gardener: ['happy', arm('M890 1120C1010 1070 1010 960 960 890') + `<g transform="translate(1896 0) scale(-1 1)">${CAN}</g>` + grip(948, 846, 4)],
+  letter: ['love', arm('M150 1130C130 1050 180 1010 262 1000') + arm('M965 1130C985 1050 940 1010 858 1000') + `<rect x="280" y="806" width="560" height="330" rx="22" fill="#fdf3df" ${o}/><path d="M286 822L560 1000 834 822" fill="none" ${o}/><path d="M290 1108l170-150M830 1108l-170-150" ${thin}/>${heart(560, 968, 1.7, '#ff5a78')}` + flat(362, 1010, -4) + flat(758, 1010, 4, -1)],
   sad: ['sad', ''], shocked: ['shocked', ''], angry: ['angry', ''], sleepy: ['sleepy', ''], happy: ['happy', ''], laughing: ['laughing', ''], adore: ['love', ''], smirk: ['smirk', ''], wink: ['wink', ''], calmface: ['', ''],
 }
 /** A later value wins when a shape sets the same thing twice. */
@@ -126,7 +137,7 @@ async function look(fit) {
   const dir = 'public/me' + (fit ? '/' + fit : ''), size = sizes[fit] = {}, w = WEAR[fit]; mkdirSync(dir, { recursive: true })
   const person = async (m, bare) => { const b = await get(m), me = { input: b.png, left: OX + PX, top: N - b.h }; return w && !bare ? [layer(w.back ?? ''), me, layer(w.front)] : [me] }
   const save = async (name, buf) => { const r = await sharp(await sharp(buf).trim({ background: '#0000', threshold: 1 }).png().toBuffer()).resize({ height: fit ? 420 : 520 }).webp({ quality: fit ? 80 : 86 }).toFile(`${dir}/${name}.webp`); size[name] = [r.width, r.height] }
-  for (const [name, [m, front, back = '', top = '']] of Object.entries(SCENE)) if (!only.length || only.includes(name)) await save(name, await on([layer(back), ...await person(m, m.startsWith('pj:') || w?.not?.includes(name)), layer(front + top)]))
+  for (const [name, [m, front, back = '', top = '']] of Object.entries(SCENE)) if (!only.length || only.includes(name)) await save(name, await on([layer(back), ...await person(m, /^(pj|bare):/.test(m) || w?.not?.includes(name)), layer(front + top)]))
   if (!only.length || only.includes('ride')) {
     await save('ride', await cruiser(dir + '/happy.webp'))
   }

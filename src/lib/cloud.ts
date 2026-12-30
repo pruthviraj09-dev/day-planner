@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { docs, link, onChange, plan, poke, setLink, wipe } from './store'
 import { upcoming } from './ring'
+import { applyActs, type Act } from './acts'
 import { look, push, turnOff, turnOn } from './push'
 import { join, round, unsaved, type Remote, type Row } from './sync'
 
@@ -56,10 +57,17 @@ let going: Promise<void> | null = null, again = false
 export function sync(): Promise<void> {
   if (!user || link()?.user !== user) return Promise.resolve()
   if (going) { again = true; return going }
-  return going = run(() => round(remote)).then(tellPhone).finally(() => { going = null; if (again) { again = false; void sync() } })
+  return going = run(() => round(remote)).then(hearPhone).then(tellPhone).finally(() => { going = null; if (again) { again = false; void sync() } })
 }
 const rpc = async (name: string, args?: object) => { const { data, error } = await (await client()).rpc(name, args); if (error) throw error; return data }
-let told = '', toldAt = 0
+let told = '', toldAt = 0, asked = 0, deaf = false
+/** What was tapped on the lock screen since the last time. */
+async function hearPhone() {
+  if (deaf || cloud.state !== 'ok' || !user || !plan() || cloud.choose || Date.now() - asked < 20e3) return
+  asked = Date.now()
+  try { const l = (await rpc('reminder_acts') ?? []) as Act[]; if (l.length) { applyActs(l); await rpc('reminder_acts_done', { ids: l.map(x => x.id) }) } }
+  catch (e: any) { deaf = e?.code === 'PGRST202' } // the database does not have the buttons yet
+}
 /** Keeps the list of coming reminders in the account up to date, once some device wants them. */
 async function tellPhone() {
   if (cloud.state !== 'ok' || !user || !plan()) return

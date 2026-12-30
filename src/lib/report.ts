@@ -1,5 +1,5 @@
 import { add, clock, date, nowMin, span, today, type Block } from './time'
-import { blocks, day, habitDone, habits, plan, prefs, wake } from './store'
+import { blocks, day, habitDone, habitDue, habits, plan, prefs, wake } from './store'
 import { cat, FIXED, onDay, type Cat } from './engine'
 
 export const monday = (k: string) => add(k, -((date(k).getDay() + 6) % 7))
@@ -24,7 +24,7 @@ export function report(m: string) {
   for (const o of days.flatMap(d => d.b)) if (o.x && o.i) { const l = o.i.toLowerCase(), s = swap.get(l); swap.set(l, { t: s?.t ?? o.i, n: (s?.n ?? 0) + 1, m: (s?.m ?? 0) + o.z - o.a }) }
   const instead = [...swap.values()].sort((a, b) => b.m - a.m)
   const best = [...days].filter(d => d.done).sort((a, b) => b.done / b.b.length - a.done / a.b.length)[0]
-  const kept = habits().map(h => { const due = days.filter(d => d.b.length && h.days.includes(date(d.k).getDay())); return { t: h.t, due: due.length, done: due.filter(d => habitDone(h.id, d.k)).length } }).filter(h => h.due)
+  const kept = habits().map(h => { const due = days.filter(d => d.b.length && habitDue(h, d.k)); return { t: h.t, due: due.length, done: due.filter(d => habitDone(h.id, d.k)).length } }).filter(h => h.due)
   const done = sum(d => d.done), missed = sum(d => d.missed), open = sum(d => d.open)
   return { m, days, done, missed, open, hours: [...hours].sort((a, b) => b[1] - a[1]), slips, instead, best, habits: kept, moods: days.map(d => day(d.k).mood).filter((x): x is number => !!x),
     notes: days.map(d => day(d.k).note).filter((x): x is string => !!x), big: days.filter(d => day(d.k).bigD).length, tip: tip(m, slips, done, missed, open) }

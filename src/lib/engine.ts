@@ -1,3 +1,4 @@
+import { known } from './known'
 import { add, date, nowMin, pieces, sort, span, today, uid, type Block, type Task } from './time'
 import { bed, blocks, holidays, isOff, prefs, wake } from './store'
 
@@ -19,9 +20,9 @@ export const CATS = {
 } as const
 export type Cat = keyof typeof CATS
 export const cat = (t: string): Cat =>
-  JOB.test(t) || /\bmeeting\b/i.test(t) ? 'work' : /commut|travel|drive|train/i.test(t) ? 'travel' : /lunch|dinner|breakfast|cook|snack|tea|coffee/i.test(t) ? 'food'
+  JOB.test(t) || /\bmeeting\b/i.test(t) ? 'work' : /commut|travel|\bdrive\b|\btrain\b/i.test(t) && !/\blearn/i.test(t) ? 'travel' : /lunch|dinner|breakfast|cook|snack|\btea\b|coffee/i.test(t) ? 'food'
     : /gym|workout|walk|run\b|yoga|exercise|stretch|meditat|doctor|dentist|swim|water/i.test(t) ? 'health' : EASY.test(t) ? 'chill'
-      : /clean|laundry|chore|grocer|dishes|shop|wake|ready|rent|bill/i.test(t) ? 'home' : 'other'
+      : /clean|laundry|chore|grocer|dishes|\bshop|wake|ready|\brent|\bbill/i.test(t) ? 'home' : known(t)?.cat ?? 'other'
 
 const names = (a: string[]) => a.length < 3 ? a.join(' and ') : `${a[0]}, ${a[1]} and ${a.length - 2} more`
 export const carve = (b: Block[], a: number, z: number) => {

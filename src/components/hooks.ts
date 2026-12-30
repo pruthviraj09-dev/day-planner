@@ -2,12 +2,13 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { nowMin, span, today, type Block } from '@/lib/time'
 import { blocks, change, cheer, day, patchDay, setDay, setMissed, setUI, ui } from '@/lib/store'
 import { rowCheer } from '@/lib/track'
-import { buyDone } from '@/lib/buy'
+import { buyDone, unpriced } from '@/lib/buy'
 import { freshSteps } from '@/lib/tasks'
 import { isRep } from '@/lib/repeat'
 import { FIXED, good } from '@/lib/engine'
 import { boss, isBoss } from '@/lib/boss'
 import { learnable, setReal } from '@/lib/honest'
+import { isEarly } from '@/lib/early'
 import type { Pose } from '@/lib/me'
 
 export function useTick(ms: number) { const [, set] = useState(0); useEffect(() => { const t = setInterval(() => set(n => n + 1), ms); return () => clearInterval(t) }, [ms]) }
@@ -23,7 +24,9 @@ export function tick(k: string, id: string, done: boolean, msg?: string) {
     if (done && o && !r.part && m >= 3 && over <= Math.max(15, r.m / 2) && learnable(o.t)) setReal(k, id, m + (day(k).go?.[id]?.[1] ?? 0))
     endRun()
   }
+  if (k === today() && o) { if (done && !was.find(x => x.id === id)?.d && isEarly(o)) setUI({ early: { k, id } }); else if (ui.early?.id === id) setUI({ early: null }) }
   if (!done) return
+  const bare = o && unpriced(o.t, k); if (bare) setUI({ fix: { kind: 'cost', id: bare.id } })
   if (o && isBoss(o.t) && !was.find(x => x.id === id)?.d) { const b = boss()!; return cheer(b.left ? `Direct hit! ${b.left} more and the monster is gone. ⚔️` : 'You beat the monster! What a fight. 🏆', b.left ? 'gym' : 'trophy') }
   const i = Math.floor(Math.random() * YAY.length)
   if (b.every(x => x.d)) cheer('Everything on your list is done. Well earned. 🎉', 'party')

@@ -1,6 +1,7 @@
 import size from './me.json'
 import looks from './looks.json'
 import { cat } from './engine'
+import { known } from './known'
 
 /* The character: every picture has the same face, cap and tee (made by tools/me.mjs). */
 export type Pose = keyof typeof size
@@ -13,7 +14,7 @@ const DO: [RegExp, Pose][] = [[/^buy\b/i, 'shop'], [/^pay\b|\b(rent|bills?|bank|
   [/\bread|\bbook/i, 'read'], [/\b(call|phone)\b/i, 'call'], [/party|birthday/i, 'party'], [/family|friend|kids|date night/i, 'love'], [/plant|garden/i, 'plant'], [/study|learn|exam|course|writ|report|\bplan\b/i, 'study']]
 const KIND = { work: 'work', travel: 'ride', food: 'eat', health: 'gym', chill: 'tv', home: 'clean', other: 'ok' } as const
 /** What the character does during an activity. */
-export const poseFor = (t: string): Pose => DO.find(([r]) => r.test(t))?.[1] ?? KIND[cat(t)]
+export const poseFor = (t: string): Pose => known(t)?.pose ?? DO.find(([r]) => r.test(t))?.[1] ?? KIND[cat(t)]
 /** The four answers to "how was today", as faces. */
 export const FACES: [Pose, string][] = [['sad', 'Rough'], ['calmface', 'Okay'], ['happy', 'Good'], ['adore', 'Great']]
 /** What happens when you tap the character again and again. */

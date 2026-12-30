@@ -8,7 +8,7 @@ import { beaten, boss, hits, pick, wakeBoss } from './boss'
 import { award, earned, fresh, progress, seen } from './badges'
 import { brief, briefText, briefTime } from './brief'
 import { words } from './sky'
-import { upcoming } from './ring'
+import { RINGS, rings, setRing, upcoming } from './ring'
 import { allowed, opened, sign } from './remind'
 
 const mon = '2027-01-04', at = (d: number, h: number, m = 0) => vi.setSystemTime(new Date(2027, 0, d, h, m)), idOf = (k: string, t: string) => blocks(k).find(b => b.t === t)!.id
@@ -60,9 +60,9 @@ test('morning brief: first task, bill, goal and sleep', () => {
 })
 test('reminders: what is still to come, once each, at the right minute', () => {
   at(11, 7, 30); const k = '2027-01-11'; put('bills', { items: [{ id: 'b', t: 'Rent', p: 100, due: 12, every: 1, from: '2027-01' }] }); setDay(k, blocks(k).map(b => ({ ...b, d: b.t === 'Read' })))
-  const l = upcoming(), now = l.filter(x => x.id.startsWith(k)); expect(now.map(x => x.title)).toEqual(['Work in 5 min', 'Half an hour until bed 🌙']); expect(new Date(now[0].at).getHours() * 60 + new Date(now[0].at).getMinutes()).toBe(535)
+  const l = upcoming(), now = l.filter(x => x.id.startsWith(k)); expect(now.map(x => x.title)).toEqual(['Did you do it? Workout', 'Work in 5 min', 'Half an hour until bed 🌙']); expect(new Date(now[1].at).getHours() * 60 + new Date(now[1].at).getMinutes()).toBe(535)
   expect(l.find(x => x.title === 'Rent is due today')).toMatchObject({ url: '/money' }); expect(new Set(l.map(x => x.id)).size).toBe(l.length); expect(l.every(x => /^.{1,80}$/.test(x.id) && x.title.length <= 120 && x.body.length <= 400)).toBe(true); expect(l.some(x => /Lunch|Commute|TV/.test(x.title))).toBe(false)
-  put('prefs', { ring: ['bed'] }); expect(upcoming().every(x => x.id.includes(':bed:'))).toBe(true)
+  put('prefs', { ring: ['bed'] }); expect(rings()).toContain('after'); expect(rings()).not.toContain('brief'); RINGS.forEach(([id]) => setRing(id, id === 'bed')); expect(upcoming().every(x => x.id.includes(':bed:'))).toBe(true)
 })
 test('the reminder address only trusts the database, and only calls push services', () => {
   const s = 'x'.repeat(32), at = String(Math.floor(Date.now() / 1e3)), load = '[{"id":"1"}]', ok = { at, load, sign: sign(at, load, s) }

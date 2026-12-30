@@ -18,6 +18,11 @@ import { levelUp } from '@/lib/levels'
 import { LevelUp } from './Levels'
 import { PlanWeek } from './PlanWeek'
 import { Guard } from './Guard'
+import { EarlyAsk } from './Early'
+import { FixSheet } from './Fix'
+import { ShiftAsk } from './Shift'
+import { shift, tired } from '@/lib/late'
+import { early } from '@/lib/early'
 import { Instead } from './Instead'
 import { Splurge } from './Splurge'
 import { Thief } from './Thief'
@@ -64,7 +69,8 @@ function Ready({ children }: { children: React.ReactNode }) {
     <main data-page={path} data-period={period}>{children}</main>
     <RunBar show={path === '/' && ui.sel === t} />
     {ui.focus && <Focus />}
-    {cloud.choose || cloud.recover || cloud.open ? <AccountWindows /> : ui.focus ? null : ui.splurge ? <Splurge key={ui.splurge.t + ui.splurge.p} {...ui.splurge} /> : ui.thief ? <Thief key={ui.thief.t + ui.thief.a} {...ui.thief} /> : ui.smash || pigFull() ? <Smash key="smash" /> : levelUp() ? <LevelUp /> : <Guard />}
+    {ui.fix && !ui.focus && !ui.splurge && <FixSheet key={ui.fix.kind + ui.fix.id + ui.fix.m} {...ui.fix} />}
+    {cloud.choose || cloud.recover || cloud.open ? <AccountWindows /> : ui.focus ? null : ui.splurge ? <Splurge key={ui.splurge.t + ui.splurge.p} {...ui.splurge} /> : ui.thief ? <Thief key={ui.thief.t + ui.thief.a} {...ui.thief} /> : ui.smash || pigFull() ? <Smash key="smash" /> : levelUp() ? <LevelUp /> : (shift() || tired()) && !ui.open && !ui.instead ? <ShiftAsk /> : early() && !ui.open && !ui.instead ? <EarlyAsk /> : <Guard />}
     {ui.week && <PlanWeek />}
     {ui.instead && <Instead key={ui.instead.k + ui.instead.id} />}
     {toast}

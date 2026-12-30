@@ -1,12 +1,18 @@
 'use client'
 import { useState } from 'react'
 import { add, clock, date, fmt, nowMin, span, today, uid, type Block } from '@/lib/time'
-import { bed, blocks, change, cheer, day, habitDone, habits, holidays, isOff, later, leaves, patchDay, prefs, say, setDay, setLater, setPrefs, setUI, tickHabit, ui, useStore, wake } from '@/lib/store'
+import { bed, blocks, change, cheer, day, habitDone, habitDue, habits, holidays, isOff, later, leaves, patchDay, prefs, say, setDay, setLater, setPrefs, setUI, tickHabit, ui, useStore, wake } from '@/lib/store'
 import { aim, good, JOB, runLate } from '@/lib/engine'
 import { ended, miss, started, tick, useTick } from './hooks'
 import { FACES, poseFor, type Pose } from '@/lib/me'
 import { Buddy, Me } from './Me'
 import { BuyReminder } from './Buy'
+import { CatChip } from './Cat'
+import { LetterAsk, LetterCard } from './Letters'
+import { WaterAsk } from './Invest'
+import { PayAsk } from './Payday'
+import { RainAsk } from './Rain'
+import { ShelfAsk } from './Shelf'
 import { BillReminder, EveningSpend } from './Money'
 import { MonthReady } from './MoneyReview'
 import { SafeChip } from './Budget'
@@ -25,6 +31,8 @@ import { BossCard } from './Boss'
 import { BadgeNews } from './Badges'
 import { HonestAsk, HonestTip } from './Honest'
 import { isRep } from '@/lib/repeat'
+import { catchUp, lay } from '@/lib/late'
+import { inWords } from './Shift'
 import { Kinds } from './Kinds'
 import { RepeatAsk } from './Repeat'
 import { Dump, Suggest, Waiting } from './Tasks'
@@ -90,9 +98,9 @@ export function Today() {
       </div>
       <div className="head companion">
         <Buddy key={`buddy-${k}`} id="say" p={pose(k, b, now)} say={message(k, b, now)} />
-        <div className="row"><span>💧 {litres(d)} L</span><span>✓ {done}/{b.length}</span><span>★ {points()} pts</span><SafeChip /></div>
+        <div className="row"><span>💧 {litres(d)} L</span><span>✓ {done}/{b.length}</span><span>★ {points()} pts</span><SafeChip /><CatChip /></div>
       </div>
-      {isT && <Brief k={k} />}{isT && <BadgeNews />}{isT && <div className="newsrow"><PlanReady /><ComicReady /><StoryReady /><WorkWarn /><WeekReady /><MonthReady /></div>}<div className="newsrow">{isT && <SleepAsk k={k} />}{isT && <LeftAsk />}{isT && <Tidy />}{toTidy() !== k && <CheckIn k={k} b={b} />}{isT && <HonestAsk k={k} />}</div>{isT && <BillReminder />}{isT && <BuyReminder />}{isT && <HonestTip />}
+      {isT && <Brief k={k} />}{isT && <BadgeNews />}{isT && <div className="newsrow"><PlanReady /><ComicReady /><StoryReady /><WorkWarn /><WeekReady /><MonthReady /></div>}<div className="newsrow">{isT && <SleepAsk k={k} />}{isT && <LeftAsk />}{isT && <Tidy />}{isT && <PayAsk />}{isT && <RainAsk />}{isT && <ShelfAsk />}{isT && <LetterAsk />}{isT && <WaterAsk />}{toTidy() !== k && <CheckIn k={k} b={b} />}{isT && <HonestAsk k={k} />}</div>{isT && <BillReminder />}{isT && <BuyReminder />}{isT && <HonestTip />}
       <Dump /><RepeatAsk /><Suggest />{isT && <Quick key={`quick-${k}`} b={b} />}<Kinds key={`kinds-${k}`} k={k} />
       <div id="full-day" className="cols">
         <section className="panel"><div className="head"><h2 className="with"><Ring n={b.length ? done / b.length : 0} />{b.length ? `${done} of ${b.length} done${lost ? `, ${lost} missed` : ''}` : 'Nothing planned'}</h2><span className="soft small">Drag to move, tap to edit</span></div><Timeline key={k} b={b} wake={wake(k)} night={bed(k)} now={isT ? now : -1} onOpen={o => setUI({ open: o.id })} onTick={(o, on) => tick(k, o.id, on)} onMiss={(o, on) => miss(k, o, on)} started={o => started(k, o)} ended={o => ended(k, o)} aim={(o, a, z) => aim(k, o.id, a, z)} onMove={(o, a, z) => {
@@ -103,7 +111,7 @@ export function Today() {
         }} /></section>
         <aside>
           {isT && <Moments key={`moments-${k}`} k={k} b={b} now={now} />}
-          <Waiting />{isT && <Goals />}{isT && <BossCard />}{isT && <Water key={`water-${k}`} k={k} />}<HabitsToday k={k} />{isT && <QuitToday />}
+          <Waiting />{isT && <Goals />}{isT && <BossCard />}{isT && <Water key={`water-${k}`} k={k} />}<HabitsToday k={k} />{isT && <QuitToday />}{isT && <LetterCard />}
         </aside>
       </div>
     </div>
@@ -165,7 +173,9 @@ function Late() {
       `Day moved by ${span(by)}.${r.shorter.length ? ` ${r.shorter.join(', ')} got shorter.` : ''}${r.dropped.length ? ` No room today for ${r.dropped.map(x => x.t).join(', ')}.` : ''}`)
     cheer('It happens. The day is rearranged and your sleep is untouched. 👌')
   }
-  return open ? <div className="row" role="group" aria-label="How late are you running?"><span className="soft">How late?</span>{[15, 30, 60].map(m => <button key={m} className="quiet" onClick={() => go(m)}>{span(m)}</button>)}<button className="quiet" onClick={() => setOpen(false)}>Cancel</button></div>
+  const now = open ? catchUp(blocks(k), nowMin(), Math.min(1440, bed(k))) : null
+  const from = () => { if (!now) return; setOpen(false); change(() => lay(now), `${now.first.t} starts now. ${inWords({ ...now, moved: [] })}`.trim()); cheer('Back on track. Your sleep is untouched. 👌') }
+  return open ? <div className="row" role="group" aria-label="How late are you running?">{now ? <><button className="main" onClick={from}><Sym n="play" />Start {now.first.t} now</button><span className="soft">or move the day by</span></> : <span className="soft">How late?</span>}{[15, 30, 60].map(m => <button key={m} className="quiet" onClick={() => go(m)}>{span(m)}</button>)}<button className="quiet" onClick={() => setOpen(false)}>Cancel</button></div>
     : <button className="quiet" onClick={() => setOpen(true)}><Sym n="late" />I’m running late</button>
 }
 
@@ -184,7 +194,7 @@ function Water({ k }: { k: string }) {
     <p className="soft">Tap for half a bottle, tap again when it is finished.</p></section>
 }
 function HabitsToday({ k }: { k: string }) {
-  const due = habits().filter(h => h.days.includes(date(k).getDay()))
+  const due = habits().filter(h => habitDue(h, k))
   if (!due.length || k > today()) return null
   return <section className="panel"><div className="head"><h2 className="with"><Sym n="habits" size={24} />Habits</h2><span className="soft">{due.filter(h => habitDone(h.id, k)).length} of {due.length}</span></div>
     <div className="row gapt">{due.map(h => <button key={h.id} className="quiet" aria-pressed={habitDone(h.id, k)} onClick={() => { if (!habitDone(h.id, k)) cheer(`${h.t}, done. Keep the streak going. 🔥`, 'plant'); tickHabit(h.id, k) }}>{emoji(h.t)} {h.t}</button>)}</div></section>

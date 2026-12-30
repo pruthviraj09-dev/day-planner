@@ -2,7 +2,7 @@ import { today } from './time'
 
 /* The weather, from Open-Meteo. Only the place you typed is sent, nothing about you or your plans. */
 export type Place = { n: string; la: number; lo: number }
-export type Sky = { k: string; at: number; p: string; code: number; hi: number; lo: number; rain: number }
+export type Sky = { k: string; at: number; p: string; code: number; hi: number; lo: number; rain: number; /** chance of rain for each hour of today and tomorrow */ wet?: number[] }
 const KEY = 'day-planner-sky', AGAIN = 2 * 3600e3
 export async function places(q: string): Promise<Place[]> {
   const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q.trim())}&count=5&language=en&format=json`, { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10_000) }); if (!r.ok) throw new Error('weather')
@@ -24,8 +24,8 @@ async function fetchSky(p: Place): Promise<Sky> {
   const k = today()
   const old = known(p); if (old && Date.now() - old.at < AGAIN) return old
   try {
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.la}&longitude=${p.lo}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`, { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10_000) }); if (!r.ok) throw new Error('weather')
-    const d = (await r.json()).daily, s: Sky = { k, at: Date.now(), p: p.n, code: d.weather_code[0], hi: Math.round(d.temperature_2m_max[0]), lo: Math.round(d.temperature_2m_min[0]), rain: d.precipitation_probability_max[0] ?? 0 }
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.la}&longitude=${p.lo}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=precipitation_probability&timezone=auto&forecast_days=2`, { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10_000) }); if (!r.ok) throw new Error('weather')
+    const all = await r.json(), d = all.daily, s: Sky = { k, at: Date.now(), p: p.n, code: d.weather_code[0], hi: Math.round(d.temperature_2m_max[0]), lo: Math.round(d.temperature_2m_min[0]), rain: d.precipitation_probability_max[0] ?? 0, wet: all.hourly?.precipitation_probability?.map((x: number | null) => x ?? 0) }
     try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* shown, just not kept */ } return s
   } catch (e) { if (old) return old; throw e }
 }

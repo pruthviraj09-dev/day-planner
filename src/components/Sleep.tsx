@@ -1,12 +1,15 @@
 'use client'
 import { useState } from 'react'
 import { clock, nowMin, span, SLEEP } from '@/lib/time'
-import { cheer, patchDay, say } from '@/lib/store'
+import { cheer, patchDay, say, setUI } from '@/lib/store'
 import { askSleep, night, planned, setSleep, sleepFaults, sleepWeek, taskFaults, weekdayShort } from '@/lib/slipped'
 import { emoji } from './Icon'
 import { Me } from './Me'
 import { Sym } from './Sym'
 import { TimeStep } from './TimeStep'
+
+/** Six hours or less. */
+const SHORT = 360
 
 /** In the morning: when did you really go to bed and get up? */
 export function SleepAsk({ k }: { k: string }) {
@@ -15,6 +18,8 @@ export function SleepAsk({ k }: { k: string }) {
   const n = night(bed % 1440, up), save = (v: [number, number] | null) => {
     if (!v) return say('Those times do not make a night. Check am and pm.')
     setSleep(k, v); const m = v[1] - v[0]
+    // up late: the morning can move. A very short night: today can be lighter
+    setUI({ shift: v[1] - p[1] >= 15 ? { k, why: 'wake', from: p[1], at: Math.ceil(v[1] / 5) * 5 } : null, tired: m <= SHORT ? { k, m } : null })
     if (m >= SLEEP - 15) cheer(`${span(m)} of sleep. Your body says thank you! 😴💙`, 'love'); else if (m >= SLEEP - 60) cheer(`${span(m)}. Nearly there. A little earlier tonight?`, 'ok'); else cheer(`Only ${span(m)}? Be kind to yourself today, and bed on time tonight.`, 'sleepy')
   }
   return <section className="strip sleepask"><Me p="sleepy" className="face tall" /><p><b>How did you sleep?</b><span className="soft">The plan was {clock((p[0] + 1440) % 1440)} to {clock(p[1])}.</span></p>

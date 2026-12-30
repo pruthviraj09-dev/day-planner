@@ -1,16 +1,31 @@
 'use client'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { fmt, today } from '@/lib/time'
-import { change, cheer, day, patchDay, setPrefs, useStore } from '@/lib/store'
-import { monthOf } from '@/lib/buy'
-import { addBill, bag, billReminder, currency, dropSpend, earliest, editBill, EVERY, inDays, lastPaid, money, next, pay, perMonth, pic, running, setBudget, spends, stopBill, unpaid, usualSpends, type Bill, type Charge } from '@/lib/money'
+import { add, fmt, today } from '@/lib/time'
+import { change, cheer, day, patchDay, setPrefs, setUI, ui, useStore } from '@/lib/store'
+import { lastDay, monthOf } from '@/lib/buy'
+import { cooled, shelf } from '@/lib/shelf'
+import { landed } from '@/lib/payday'
+import { openCase } from '@/lib/detective'
+import { alerts, invested } from '@/lib/invest'
+import { addBill, allSpends, bag, billReminder, currency, dropSpend, earliest, editBill, EVERY, inDays, lastPaid, money, next, pay, perMonth, pic, running, setBudget, spends, stopBill, unpaid, usualSpends, varies, type Bill, type Charge } from '@/lib/money'
 import type { Pose } from '@/lib/me'
-import { safe } from '@/lib/budget'
+import { categories, safe } from '@/lib/budget'
 import { CatHint, CatPick, Forecast, limitNote, Limits, SafeCard } from './Budget'
 import { spendBig } from './Splurge'
 import { BuyList } from './Buy'
 import { PigCard } from './Piggy'
+import { ShelfAsk, ShelfCard } from './Shelf'
+import { PayAsk, PayCard } from './Payday'
+import { FreeCard } from './Free'
+import { FundCard, fundLine } from './Fund'
+import { TripCard, TripPick, TripStrip } from './Trips'
+import { streak } from '@/lib/free'
+import { open as openTrips, tripNow, trips } from '@/lib/trips'
+import { Fold, useSmall } from './Fold'
+import { showEdit } from './Editor'
+import { Investments } from './Invest'
+import { Detective } from './Detective'
 import { Hero, Me } from './Me'
 import { MoneyYear } from './MoneyYear'
 import { MoneyReviews } from './MoneyReview'
@@ -19,34 +34,63 @@ import { useTabs } from './hooks'
 import { Sym } from './Sym'
 
 const short = (k: string) => fmt(k, { day: 'numeric', month: 'short' }), digits = (v: string) => v.replace(/\D/g, '').slice(0, 9)
-const payNow = (c: Charge) => { change(() => pay(c), `${c.b.t} for ${fmt(c.k, { month: 'long' })} is paid.`); cheer(`${c.b.t}, paid. One less thing to think about. 💸`, 'money') }
+/** A bill that is different every month asks for the amount first. */
+const payNow = (c: Charge) => { if (varies(c.b)) return setUI({ fix: { kind: 'bill', id: c.b.id, m: c.m } }); change(() => pay(c), `${c.b.t} for ${fmt(c.k, { month: 'long' })} is paid.`); cheer(`${c.b.t}, paid. One less thing to think about. 💸`, 'money') }
 const IDEAS = { bill: ['Rent', 'Electricity', 'Internet', 'Phone', 'Credit card'], sub: ['Netflix', 'Spotify', 'YouTube', 'Cloud storage', 'Gym'] }
 
+type Tab = 'now' | 'spend' | 'bills' | 'invest' | 'reports'
+const TABS = [['now', 'Overview', 'money'], ['spend', 'Spending', 'coins'], ['bills', 'Bills', 'bill'], ['invest', 'Investments', 'stats'], ['reports', 'Reports', 'list']] as const
 export function Money() {
   useStore()
-  const [tab, setTab] = useState<'now' | 'week' | 'review' | 'year'>('now')
+  const [tab, setTab] = useState<Tab>('now'), [rep, setRep] = useState<'week' | 'review' | 'year'>('week'), [adding, setAdding] = useState(false)
   useTabs(tab)
-  const [form, setForm] = useState<{ b?: Bill; sub?: boolean; t?: string } | null>(null), s = safe(), name = fmt(today(), { month: 'long' }), late = running(false).some(b => next(b)!.k < today())
-  const [big, small] = !s.budget ? s.spent ? [money(s.spent), `spent in ${name}.`] : ['Your money,', 'sorted.'] : s.left >= 0 ? [money(s.left), `left for ${name}.`] : [money(-s.left), 'over budget.']
-  const [p, say]: [Pose, string] = tab === 'week' ? ['coffee', 'One week, one coffee, one look at the money.'] : tab === 'review' ? ['study', 'I went through every receipt. Here is the short version.'] : tab === 'year' ? ['plan', 'The whole year at a glance. Tap any day.'] : late ? ['shocked', 'Something is late. Let us pay it first.'] : !s.budget ? ['money', 'Set a budget and I will watch it for you.'] : s.left < 0 ? ['sad', 'A bit too much this month. Can something wait?'] : s.left > s.budget * .3 ? ['laughing', `Looking good. You planned well.`] : ['money', `Careful now: ${money(s.share)} a day from here.`]
+  const [form, setForm] = useState<{ b?: Bill; sub?: boolean; t?: string } | null>(null), s = safe(), name = fmt(today(), { month: 'long' }), small = useSmall()
+  const late = running(false).some(b => next(b)!.k < today()), inv = invested(), due = running(false).filter(b => next(b)!.k <= lastDay(monthOf(today()))).length
+  const month = !s.budget ? s.spent ? `${money(s.spent)} spent in ${name}.` : 'Set a budget and I will tell you what you can spend each day.' : s.left >= 0 ? `${money(s.left)} left for ${name}.` : `${money(-s.left)} over the budget for ${name}.`
+  const [big, soft, line]: [string, string, string] = tab === 'now' ? !s.budget ? ['Your money,', 'sorted.', month] : s.now < 0 ? [money(-s.now), 'over for today.', month] : [money(s.now), 'safe to spend today.', month]
+    : tab === 'spend' ? [money(s.other), 'on daily things.', s.budget ? month : 'Everything you noted, and what you still want to buy.']
+    : tab === 'bills' ? s.due ? [money(s.due), 'still to pay this month.', `${due} ${due === 1 ? 'bill' : 'bills'} to go.`] : ['All bills', 'taken care of.', `Subscriptions cost you ${money(perMonth(running(true)))} a month.`]
+    : tab === 'invest' ? inv.put ? [money(inv.now), 'growing.', `${money(inv.put)} put in so far.`] : ['Plant your', 'first seed.', 'Note what you invested, where and when.'] : ['Your money,', 'in review.', 'By week, by month and for the whole year.']
+  const [p, say]: [Pose, string] = ui.cheer ? [ui.face, ui.cheer] : tab === 'invest' ? ['plant', 'Small amounts, planted often. This is your garden.'] : tab === 'reports' ? rep === 'week' ? ['coffee', 'One week, one coffee, one look at the money.'] : rep === 'review' ? ['study', 'I went through every receipt. Here is the short version.'] : ['plan', 'The whole year at a glance. Tap any day.']
+    : late ? ['shocked', 'Something is late. Let us pay it first.'] : tab === 'bills' ? ['happy', 'I will remind you before each one is due.'] : !s.budget ? ['money', 'Set a budget and I will watch it for you.'] : s.left < 0 ? ['sad', 'A bit too much this month. Can something wait?'] : s.left > s.budget * .3 ? ['laughing', `Looking good. You planned well.`] : ['money', `Careful now: ${money(s.share)} a day from here.`]
+  const cooling = shelf().length, limits = categories().filter(r => r.limit).length
+  const go = (t: Tab) => { setTab(t); scrollTo({ top: 0 }) }
+  return <div className="w page cash"><Hero p={p} say={say}><h1>{big} <em>{soft}</em></h1><p className="soft">{line}</p>
+    <div className="tabs" role="group" aria-label="Choose what to see">{TABS.map(([id, n, sym]) => <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}><Sym n={sym} />{n}</button>)}</div></Hero>
+    {tab === 'now' && <div className="moneycols"><div><TripStrip see={() => go('spend')} /><SafeCard /><Attention go={go} /><Forecast /><Budget s={s} name={name} /><Fold n="umbrella" t="Emergency fund" line={fundLine()}><FundCard /></Fold></div>
+      <div>{!small && <section className="panel buy"><h2 className="with"><Sym n="add" size={24} />Quick add</h2><SpendForm k={today()} /></section>}<PayCard /><PigCard /></div></div>}
+    {tab === 'spend' && <div className="moneycols"><div><Spent form={!small} /><BuyList m={monthOf(today())} /><Fold n="habits" t="Days without spending" line={`${streak()} in a row`}><FreeCard /></Fold></div>
+      <div><Fold n="trip" t="Trips and festivals" line={openTrips()[0]?.t ?? 'None planned'}><TripCard /></Fold>{cooling > 0 && <Fold n="timer" t="Cooling off" line={`${cooling} waiting`}><ShelfCard /></Fold>}<Fold n="list" t="Category limits" line={limits ? `${limits} set` : 'None set'}><Limits /></Fold></div></div>}
+    {tab === 'bills' && <div className="cols even"><Bills open={setForm} /><Subs open={setForm} /></div>}
+    {tab === 'invest' && <Investments />}
+    {tab === 'reports' && <><div className="row lens which" role="group" aria-label="Which report">{([['week', 'Weekly'], ['review', 'Monthly'], ['year', 'Whole year']] as const).map(([id, n]) => <button key={id} aria-pressed={rep === id} onClick={() => setRep(id)}>{n}</button>)}</div>{rep === 'week' ? <MoneyWeeks /> : rep === 'review' ? <MoneyReviews /> : <MoneyYear />}</>}
+    {small && (tab === 'now' || tab === 'spend') && <button className="main addfix" onClick={() => setAdding(true)}><Sym n="add" />Add expense</button>}
+    {adding && <AddSheet close={() => setAdding(false)} />}
+    {form && <BillForm {...form} close={() => setForm(null)} />}
+  </div>
+}
+function AddSheet({ close }: { close: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null); useEffect(() => showEdit(ref.current), [])
+  return <dialog ref={ref} className="edit addsheet" aria-label="Add an expense" onClose={close} onClick={e => { if (e.target === ref.current) close() }}><header><div><h2 tabIndex={-1}>What did you spend?</h2></div><button className="x" aria-label="Close" onClick={close}><Sym n="x" size={18} /></button></header><div className="ebody buy"><SpendForm k={today()} done={close} /></div></dialog>
+}
+/** The one thing that needs you most, or the good news that nothing does. */
+function Attention({ go }: { go: (t: Tab) => void }) {
+  const k = today(), late = running(false).filter(b => next(b)!.k <= add(k, 2) && !b.auto)[0], c = late && next(late)!, a = alerts()[0], b = openCase()
+  const strip = (face: Pose, t: string, l: string, to: React.ReactNode) => <section className="strip"><Me p={face} className="face tall" /><p><b>{t}</b><span className="soft">{l}</span></p><div className="row">{to}</div></section>
+  if (c && (c.k < k || !cooled().length)) return strip(c.k < k ? 'shocked' : 'money', c.k < k ? `${late.t} is late` : `${late.t} is due ${inDays(c.k)}`, money(c.p), <><button className="main" onClick={() => payNow(c)}>Mark paid</button><button className="quiet" onClick={() => go('bills')}>See bills</button></>)
+  if (landed() && !day(k).payLater) return <PayAsk />
+  if (cooled().length) return <ShelfAsk />
+  if (a) return strip(a.face, a.t, a.line, <button className="quiet" onClick={() => go('invest')}>Open investments</button>)
+  if (b) return strip('detective', `Did you use ${b.t} lately?`, `It costs ${money(b.p)} and renews soon.`, <button className="quiet" onClick={() => go('bills')}>Open the case</button>)
+  return strip('calm', 'All quiet', 'Nothing about your money needs you today.', null)
+}
+function Budget({ s, name }: { s: ReturnType<typeof safe>; name: string }) {
   const parts = ([['Bills', s.bill, '#2f8fd6'], ['Subscriptions', s.subs, '#b39af0'], ['Buying list', s.shop, '#ffc22e'], ['Daily expenses', s.other, '#ff9d6e'], ['Still to come', s.due + s.wish, '']] as const).filter(x => x[1] > 0), all = Math.max(s.budget, s.spent + s.due + s.wish) || 1
-  return <div className="w page cash"><Hero p={p} say={say}><h1>{big} <em>{small}</em></h1><p className="soft">Bills, subscriptions and your buying list, counted together.</p>
-    <div className="tabs" role="group" aria-label="Choose what to see">{([['now', 'This month', 'money'], ['week', 'Weekly report', 'coins'], ['review', 'Monthly review', 'list'], ['year', 'Whole year', 'calendar']] as const).map(([id, n, sym]) => <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}><Sym n={sym} />{n}</button>)}</div></Hero>
-    {tab === 'week' ? <MoneyWeeks /> : tab === 'review' ? <MoneyReviews /> : tab === 'year' ? <MoneyYear /> : <>
-    <div className="tiles"><div><b>{money(s.spent)}</b>spent so far</div><div><b>{money(s.due)}</b>bills still to come</div><div><b>{money(s.wish)}</b>on your buying list</div><div><b>{money(perMonth(running(true)))}</b>subscriptions a month</div></div>
-    <section className="panel"><div className="head"><h2 className="with"><Sym n="money" size={24} />Budget for {name}</h2></div>
+  return <section className="panel"><div className="head"><h2 className="with"><Sym n="money" size={24} />Budget for {name}</h2></div>
       <div className="budget"><label>For the whole month<input id="month-budget" inputMode="numeric" value={s.budget || ''} placeholder="40000" onChange={e => setBudget(+digits(e.target.value))} /></label>
         <label>Currency<select value={currency()} onChange={e => setPrefs({ cur: e.target.value })}>{['', '₹', '$', '€', '£', '¥'].map(c => <option key={c} value={c}>{c || 'None'}</option>)}</select></label></div>
       <div className="stackbar" role="img" aria-label={parts.map(([n, v]) => `${n} ${money(v)}`).join(', ') || 'Nothing spent yet'}>{parts.map(([n, v, c]) => <i key={n} className={c ? '' : 'come'} style={{ width: `${v / all * 100}%`, background: c || undefined }} />)}</div>
       {parts.length ? <ul className="keys">{parts.map(([n, v, c]) => <li key={n}><i className={c ? '' : 'come'} style={{ background: c || undefined }} />{n}<b>{money(v)}</b></li>)}</ul> : <p className="soft">Pay a bill or note something you spent and it shows up here.</p>}</section>
-    <div className="cols even"><SafeCard /><Forecast /></div>
-    <PigCard />
-    <Limits />
-    <Spent />
-    <div className="cols even"><Bills open={setForm} /><Subs open={setForm} /></div>
-    <BuyList m={monthOf(today())} /></>}
-    {form && <BillForm {...form} close={() => setForm(null)} />}
-  </div>
 }
 type Open = { open: (f: { b?: Bill; sub?: boolean; t?: string }) => void }
 const Ideas = ({ sub, open }: Open & { sub?: boolean }) => <div className="row ideas">{IDEAS[sub ? 'sub' : 'bill'].map(t => <button key={t} className="quiet" onClick={() => open({ sub, t })}>{pic(t, sub)} {t}</button>)}</div>
@@ -55,40 +99,42 @@ function Bills({ open }: Open) {
   const l = running(false)
   return <section className="panel"><div className="head"><h2 className="with"><Sym n="bill" size={24} />Bills</h2><button className="quiet" onClick={() => open({})}><Sym n="add" />Add a bill</button></div>
     {l.length ? <ul className="bills">{l.map(b => { const c = next(b)!, old = c.k < today(), last = lastPaid(b), n = unpaid(b, today()).length
-      return <li key={b.id}><button className="name" onClick={() => open({ b })} aria-label={`Change ${b.t}`}><i aria-hidden="true">{pic(b.t)}</i><span><b>{b.t}</b><span className={old ? 'hot' : 'soft'}>{old ? 'Was due' : b.auto ? 'Paid by itself' : 'Due'} {short(c.k)}, {inDays(c.k)}{n > 1 ? `, ${n} not paid` : ''}</span>{last && monthOf(last.d) === monthOf(today()) && <span className="soft paid">Paid on {short(last.d)}</span>}</span></button><strong>{money(b.p)}</strong>{!b.auto && <button className={c.m <= monthOf(today()) ? 'main' : 'quiet'} onClick={() => payNow(c)}>Mark paid</button>}</li> })}</ul>
+      return <li key={b.id}><button className="name" onClick={() => open({ b })} aria-label={`Change ${b.t}`}><i aria-hidden="true">{pic(b.t)}</i><span><b>{b.t}</b><span className={old ? 'hot' : 'soft'}>{old ? 'Was due' : b.auto ? 'Paid by itself' : 'Due'} {short(c.k)}, {inDays(c.k)}{n > 1 ? `, ${n} not paid` : ''}</span></span></button><strong>{money(b.p)}</strong>{!b.auto && <button className={c.m <= monthOf(today()) ? 'main' : 'quiet'} onClick={() => payNow(c)}>Mark paid</button>}{last && monthOf(last.d) === monthOf(today()) && <button className="tell paidnote" aria-label={`Paid ${money(last.p)} for ${b.t} on ${short(last.d)}. Change the amount`} onClick={() => setUI({ fix: { kind: 'bill', id: b.id, m: last.m } })}>Paid {money(last.p)} on {short(last.d)} <Sym n="edit" size={14} /></button>}</li> })}</ul>
       : <><p className="soft">Rent, electricity, internet. I will remind you before each one is due.</p><Ideas open={open} /></>}</section>
 }
 function Subs({ open }: Open) {
   const l = running(true), m = perMonth(l), top = [...l].sort((a, b) => perMonth([b]) - perMonth([a]))[0]
   return <section className="panel"><div className="head"><h2 className="with"><Sym n="repeat" size={24} />Subscriptions</h2><button className="quiet" onClick={() => open({ sub: true })}><Sym n="add" />Add one</button></div>
+    <Detective />
     {l.length ? <><ul className="subs">{l.map(b => { const c = next(b)!; return <li key={b.id}><button onClick={() => open({ b })} aria-label={`Change ${b.t}`}><i aria-hidden="true">{pic(b.t, true)}</i><b>{b.t}</b><strong>{money(b.p)}</strong><span className="soft">{b.every === 1 ? 'a month' : EVERY.find(e => e[0] === b.every)![1].toLowerCase()}</span><span className="soft">Renews {inDays(c.k).startsWith('in ') && +inDays(c.k).split(' ')[1] > 6 ? short(c.k) : inDays(c.k)}</span></button></li> })}</ul>
       <p className="peryear">That is <b>{money(m * 12)}</b> a year.{l.length > 1 ? ` ${top.t} costs the most.` : ''}</p></>
       : <><p className="soft">Small amounts add up. See what they cost you in a year, and hear from me before they renew.</p><Ideas sub open={open} /></>}</section>
 }
-function Spent() {
+function Spent({ form }: { form: boolean }) {
   const l = spends().filter(x => monthOf(x.k) === monthOf(today())).reverse(), [more, setMore] = useState(false)
   return <section className="panel buy"><div className="head"><h2 className="with"><Sym n="coins" size={24} />Daily expenses</h2>{l.length > 0 && <span className="soft">{money(l.reduce((s, x) => s + x.p, 0))}</span>}</div>
     {!l.length && <p className="soft">Lunch out, a taxi, a coffee. Note it when it happens.</p>}
-    {l.length > 0 && <ul>{l.slice(0, more ? 200 : 5).map(x => <li key={x.id}><p className="out"><b>{bag(x.t)} {x.t}</b><span className="soft">{short(x.k)}</span></p><CatPick t={x.t} /><strong>{money(x.p)}</strong><button className="x" aria-label={`Remove ${x.t}`} title="Remove" onClick={() => change(() => dropSpend(x.id), 'Removed.')}><Sym n="x" size={18} /></button></li>)}</ul>}
+    {form && <SpendForm k={today()} />}
+    {l.length > 0 && <ul>{l.slice(0, more ? 200 : 5).map(x => <li key={x.id}><button className="out asname" aria-label={`Change ${x.t}, ${money(x.p)}`} onClick={() => setUI({ fix: { kind: 'spend', id: x.id } })}><b>{bag(x.t)} {x.t}</b><span className="soft">{short(x.k)}</span></button><CatPick t={x.t} /><strong>{money(x.p)}</strong><button className="x" aria-label={`Remove ${x.t}`} title="Remove" onClick={() => change(() => dropSpend(x.id), 'Removed.')}><Sym n="x" size={18} /></button></li>)}</ul>}
     {l.length > 5 && <button className="quiet gapt" onClick={() => setMore(!more)}>{more ? 'Show fewer' : `Show all ${l.length}`}</button>}
-    <SpendForm k={today()} /></section>
+    </section>
 }
 /** One line for one thing you paid for. Above it, the usual ones: one tap adds it when the price is known, or else fills in the name. */
-export function SpendForm({ k }: { k: string }) {
-  const [t, setT] = useState(''), [p, setP] = useState(''), amount = useRef<HTMLInputElement>(null), usual = usualSpends()
-  const note = (n: string, p: number) => change(() => spendBig(n, p, k), `${n}, ${money(p)}, noted.${limitNote(n, p)}`)
-  const add = (e: React.FormEvent) => { e.preventDefault(); if (!+p) return amount.current?.focus(); note(t.trim() || 'Something', +p); setT(''); setP('') }
-  return <><div className="row ideas usual">{usual.map(({ t: x, p: c }) => c ? <button key={x} type="button" className="quiet" aria-label={`Add ${x}, ${money(c)}`} onClick={() => note(x, c)}><span>{bag(x)} {x}</span><b>{money(c)}</b></button>
+export function SpendForm({ k: day0, done }: { k: string; done?: () => void }) {
+  const [when, setWhen] = useState(day0), k = when || day0, yes = add(day0, -1), [t, setT] = useState(''), [p, setP] = useState(''), amount = useRef<HTMLInputElement>(null), usual = usualSpends(), /* until you choose, it follows the trip that is on, also one started while this form was open */ [trip, setTrip] = useState<string | null | undefined>(), on = trip === undefined ? tripNow(k) : trips().find(x => x.id === trip && !x.done)
+  const note = (n: string, p: number) => { done?.(); change(() => spendBig(n, p, k, on?.id ?? null), `${n}, ${money(p)}, noted${k === day0 ? '' : ` for ${short(k)}`}${on ? ` in ${on.t}` : ''}.${on || monthOf(k) !== monthOf(today()) ? '' : limitNote(n, p)}`); setWhen(day0) }
+  const save = (e: React.FormEvent) => { e.preventDefault(); if (!+p) return amount.current?.focus(); note(t.trim() || 'Something', +p); setT(''); setP('') }
+  return <><TripPick at={on?.id ?? null} set={setTrip} /><div className="row lens whenday" role="group" aria-label="Which day"><button type="button" aria-pressed={k === day0} onClick={() => setWhen(day0)}>{day0 === today() ? 'Today' : short(day0)}</button><button type="button" aria-pressed={k === yes} onClick={() => setWhen(yes)}>{day0 === today() ? 'Yesterday' : short(yes)}</button><input type="date" aria-label="Another day" value={k} max={today()} onChange={e => { if (e.target.value && e.target.value <= today()) setWhen(e.target.value) }} /></div><div className="row ideas usual">{usual.map(({ t: x, p: c }) => c ? <button key={x} type="button" className="quiet" aria-label={`Add ${x}, ${money(c)}`} onClick={() => note(x, c)}><span>{bag(x)} {x}</span><b>{money(c)}</b></button>
     : <button key={x} type="button" className="quiet" aria-pressed={t === x} onClick={() => { setT(x); amount.current?.focus() }}><span>{bag(x)} {x}</span></button>)}</div>
     {usual.some(x => x.p) && <p className="soft usualtip">Tap one with a price to add it. Paid something else? Type it below.</p>}
-    <form className="spendform" onSubmit={add}><input aria-label="What you spent money on" value={t} maxLength={40} placeholder="Lunch" onChange={e => setT(e.target.value)} /><input ref={amount} aria-label="How much" value={p} inputMode="numeric" placeholder="Amount" onChange={e => setP(digits(e.target.value))} /><button className="main"><Sym n="add" />Add</button></form><CatHint t={t} p={+p} /></>
+    <form className="spendform" onSubmit={save}><input aria-label="What you spent money on" value={t} maxLength={40} placeholder="Lunch" onChange={e => setT(e.target.value)} /><input ref={amount} aria-label="How much" value={p} inputMode="numeric" placeholder="Amount" onChange={e => setP(digits(e.target.value))} /><button className="main"><Sym n="add" />Add</button></form>{!on && <CatHint t={t} p={+p} />}</>
 }
 /** In the evening on Today: a last look at the day's money. */
 export function EveningSpend({ k }: { k: string }) {
-  const l = spends().filter(x => x.k === k), none = !!day(k).noSpend && !l.length, s = safe(), sum = l.reduce((n, x) => n + x.p, 0)
+  const l = allSpends().filter(x => x.k === k), none = !!day(k).noSpend && !l.length, s = safe(), sum = l.reduce((n, x) => n + x.p, 0)
   return <section className="card buy"><div className="head"><h2 className="with"><Sym n="coins" size={24} />What did you spend today?</h2>{l.length > 0 && <span className="soft">{money(sum)}</span>}</div>
     {none ? <div className="nospend"><Me p="holiday" /><p><b>A day without spending. So cool.</b><button className="tell" onClick={() => patchDay(k, { noSpend: false })}>I forgot something</button></p></div> : <>
-      {l.length > 0 && <ul>{l.map(x => <li key={x.id}><p className="out"><b>{bag(x.t)} {x.t}</b></p><strong>{money(x.p)}</strong><button className="x" aria-label={`Remove ${x.t}`} title="Remove" onClick={() => change(() => dropSpend(x.id), 'Removed.')}><Sym n="x" size={18} /></button></li>)}</ul>}
+      {l.length > 0 && <ul>{l.map(x => <li key={x.id}><button className="out asname" aria-label={`Change ${x.t}, ${money(x.p)}`} onClick={() => setUI({ fix: { kind: 'spend', id: x.id } })}><b>{bag(x.t)} {x.t}</b></button><strong>{money(x.p)}</strong><button className="x" aria-label={`Remove ${x.t}`} title="Remove" onClick={() => change(() => dropSpend(x.id), 'Removed.')}><Sym n="x" size={18} /></button></li>)}</ul>}
       <SpendForm k={k} />{!l.length && <button className="quiet gapt" onClick={() => { patchDay(k, { noSpend: true }); cheer('Nothing spent today. Your piggy bank is smiling. 🐷', 'money') }}>Nothing today</button>}</>}
     {s.budget > 0 && <p className="soft">{s.left >= 0 ? `${money(s.left)} left this month${s.later != null ? `, about ${money(s.later)} a day from tomorrow` : ''}.` : `${money(-s.left)} over this month’s budget.`}</p>}</section>
 }

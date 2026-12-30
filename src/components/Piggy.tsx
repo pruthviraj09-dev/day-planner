@@ -24,7 +24,7 @@ export function Pig({ part, className = '' }: { part: number; className?: string
 /** On the Money page: the pig on his desk, what went in, and what it is for. */
 export function PigCard() {
   const p = piggy(), [edit, setEdit] = useState(false), budget = budgetOf(monthOf(today())), left = p.goal - p.sum
-  const from = [p.days > 0 && `${money(p.days)} from ${p.quiet} ${p.quiet === 1 ? 'day' : 'days'} under your daily amount`, p.skipped > 0 && `${money(p.skipped)} from things you skipped`].filter(Boolean).join(', ')
+  const from = [p.days > 0 && `${money(p.days)} from ${p.quiet} ${p.quiet === 1 ? 'day' : 'days'} under your daily amount`, p.skipped > 0 && `${money(p.skipped)} from things you skipped`, p.given > 0 && `${money(p.given)} you put in yourself`].filter(Boolean).join(', ')
   return <section className="panel pigcard"><div className="pigdesk" aria-hidden="true"><Me p={p.full ? 'adore' : p.part > .5 ? 'laughing' : 'happy'} /><i className="plank" /><span key={p.sum} className="pigspot">{p.sum > 0 && <i className="coin" />}<Pig part={p.goal ? p.part : p.sum ? .3 : 0} className={p.full ? 'wobble' : ''} /></span></div>
     <div className="pigside"><div className="head"><h2 className="with"><Sym n="coins" size={24} />Piggy bank</h2>{p.goal > 0 && !edit && <button className="quiet" onClick={() => setEdit(true)}>Change goal</button>}</div>
       <p><strong className="big">{money(p.sum)}</strong>{p.goal > 0 && ` of ${money(p.goal)}${p.t ? ` for ${p.t}` : ''}`}</p>
