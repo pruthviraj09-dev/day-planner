@@ -32,6 +32,8 @@ import { MoneyYear } from './MoneyYear'
 import { MoneyReviews } from './MoneyReview'
 import { MoneyWeeks } from './MoneyWeek'
 import { useTabs } from './hooks'
+import { moneyInsights } from '@/lib/money-insights'
+import { MoneyInsights } from './MoneyInsights'
 import { Sym } from './Sym'
 
 const short = (k: string) => fmt(k, { day: 'numeric', month: 'short' }), digits = (v: string) => v.replace(/\D/g, '').slice(0, 9)
@@ -68,9 +70,11 @@ export function Money() {
   const cooling = shelf().length, limits = categories().filter(r => r.limit).length
   const go = (t: Tab) => { setTab(t); scrollTo({ top: 0 }) }
   if (prefs().privateMoney) return <div className="w page"><section className="panel"><h1>Money is hidden</h1><p>Privacy mode hides your financial dashboard and amounts.</p><button className="main gapt" onClick={() => setPrefs({ privateMoney: false })}>Reveal financial information</button></section></div>
-  return <div className="w page cash"><Hero p={p} say={say}><h1>{big} <em>{soft}</em></h1><p className="soft">{line}</p>
+  const briefing = tab === 'now' ? moneyInsights(s) : null
+  const companion = ui.cheer || (!late && briefing?.guidance[0]?.summary) || say
+  return <div className="w page cash"><Hero p={p} say={companion}><h1>{big} <em>{soft}</em></h1><p className="soft">{line}</p>
     <div className="tabs" role="group" aria-label="Choose what to see">{TABS.map(([id, n, sym]) => <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}><Sym n={sym} />{n}</button>)}</div></Hero>
-    {tab === 'now' && <div className="moneycols"><div><TripStrip see={() => go('spend')} /><SafeCard /><Attention go={go} /><Forecast /><Budget s={s} name={name} /><Fold n="umbrella" t="Emergency fund" line={fundLine()}><FundCard /></Fold></div>
+    {tab === 'now' && <div className="moneycols"><div><TripStrip see={() => go('spend')} /><SafeCard /><Attention go={go} />{briefing && <MoneyInsights {...briefing} />}<Forecast /><Budget s={s} name={name} /><Fold n="umbrella" t="Emergency fund" line={fundLine()}><FundCard /></Fold></div>
       <div>{!small && <section className="panel buy"><h2 className="with"><Sym n="add" size={24} />Quick add</h2><SpendForm k={today()} /></section>}<PayCard /><PigCard /></div></div>}
     {tab === 'spend' && <div className="moneycols"><div><Spent form={!small} /><BuyList m={monthOf(today())} /><Fold n="habits" t="Days without spending" line={`${streak()} in a row`}><FreeCard /></Fold></div>
       <div><Fold n="trip" t="Trips and festivals" line={openTrips()[0]?.t ?? 'None planned'}><TripCard /></Fold>{cooling > 0 && <Fold n="timer" t="Cooling off" line={`${cooling} waiting`}><ShelfCard /></Fold>}<Fold n="list" t="Category limits" line={limits ? `${limits} set` : 'None set'}><Limits /></Fold></div></div>}

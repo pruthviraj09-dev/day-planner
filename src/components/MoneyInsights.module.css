@@ -1,0 +1,7 @@
+.insights {
+  overflow-wrap: anywhere;
+}
+
+.insights summary {
+  padding-block: .35rem;
+}
