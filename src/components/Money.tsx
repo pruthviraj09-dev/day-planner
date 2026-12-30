@@ -9,7 +9,7 @@ import { cooled, shelf } from '@/lib/shelf'
 import { landed } from '@/lib/payday'
 import { openCase } from '@/lib/detective'
 import { alerts, invested } from '@/lib/invest'
-import { addBill, allSpends, bag, billReminder, currency, dropSpend, earliest, editBill, EVERY, inDays, lastPaid, money, next, pay, perMonth, pic, running, setBudget, spends, stopBill, unpaid, usualSpends, varies, type Bill, type Charge } from '@/lib/money'
+import { addBill, allSpends, bag, billReminder, bills, canUnpay, currency, dueDay, dropSpend, earliest, editBill, EVERY, inDays, lastPaid, money, next, perMonth, pic, running, setBudget, settled, spends, stopBill, unpay, unpaid, usualSpends, type Bill, type Charge } from '@/lib/money'
 import type { Pose } from '@/lib/me'
 import { categories, safe } from '@/lib/budget'
 import { CatHint, CatPick, Forecast, limitNote, Limits, SafeCard } from './Budget'
@@ -37,8 +37,8 @@ import { MoneyInsights } from './MoneyInsights'
 import { Sym } from './Sym'
 
 const short = (k: string) => fmt(k, { day: 'numeric', month: 'short' }), digits = (v: string) => v.replace(/\D/g, '').slice(0, 9)
-/** A bill that is different every month asks for the amount first. */
-const payNow = (c: Charge) => { if (varies(c.b)) return setUI({ fix: { kind: 'bill', id: c.b.id, m: c.m } }); change(() => pay(c), `${c.b.t} for ${fmt(c.k, { month: 'long' })} is paid.`); cheer(`${c.b.t}, paid. One less thing to think about. 💸`, 'money') }
+/** Confirm the exact instalment before recording any payment, including early payments. */
+const payNow = (c: Charge) => setUI({ fix: { kind: 'bill-pay', id: c.b.id, m: c.m, due: c.k } })
 const IDEAS = { bill: ['Rent', 'Electricity', 'Internet', 'Phone', 'Credit card'], sub: ['Netflix', 'Spotify', 'YouTube', 'Cloud storage', 'Gym'] }
 
 type Tab = 'now' | 'spend' | 'bills' | 'invest' | 'reports'
@@ -94,7 +94,7 @@ function AddSheet({ close }: { close: () => void }) {
 function Attention({ go }: { go: (t: Tab) => void }) {
   const k = today(), late = running(false).filter(b => next(b)!.k <= add(k, 2) && !b.auto)[0], c = late && next(late)!, a = alerts()[0], b = openCase()
   const strip = (face: Pose, t: string, l: string, to: React.ReactNode) => <section className="strip"><Me p={face} className="face tall" /><p><b>{t}</b><span className="soft">{l}</span></p><div className="row">{to}</div></section>
-  if (c && (c.k < k || !cooled().length)) return strip(c.k < k ? 'shocked' : 'money', c.k < k ? `${late.t} is late` : `${late.t} is due ${inDays(c.k)}`, money(c.p), <><button className="main" onClick={() => payNow(c)}>Mark paid</button><button className="quiet" onClick={() => go('bills')}>See bills</button></>)
+  if (c && (c.k < k || !cooled().length)) return strip(c.k < k ? 'shocked' : 'money', c.k < k ? `${late.t} is late` : `${late.t} is due ${inDays(c.k)}`, money(c.p), <><button className="main" onClick={() => payNow(c)}>{c.k > k ? 'Pay early' : 'Mark paid'}</button><button className="quiet" onClick={() => go('bills')}>See bills</button></>)
   if (landed() && !day(k).payLater) return <PayAsk />
   if (cooled().length) return <ShelfAsk />
   if (a) return strip(a.face, a.t, a.line, <button className="quiet" onClick={() => go('invest')}>Open investments</button>)
@@ -116,8 +116,40 @@ function Bills({ open }: Open) {
   const l = running(false)
   return <section className="panel"><div className="head"><h2 className="with"><Sym n="bill" size={24} />Bills</h2><button className="quiet" onClick={() => open({})}><Sym n="add" />Add a bill</button></div>
     {l.length ? <ul className="bills">{l.map(b => { const c = next(b)!, old = c.k < today(), last = lastPaid(b), n = unpaid(b, today()).length
-      return <li key={b.id} id={'bill-'+b.id}><button className="name" onClick={() => open({ b })} aria-label={`Change ${b.t}`}><i aria-hidden="true">{pic(b.t)}</i><span><b>{b.t}</b><span className={old ? 'hot' : 'soft'}>{old ? 'Was due' : b.auto ? 'Paid by itself' : 'Due'} {short(c.k)}, {inDays(c.k)}{n > 1 ? `, ${n} not paid` : ''}</span></span></button><strong>{money(b.p)}</strong>{!b.auto && <button className={c.m <= monthOf(today()) ? 'main' : 'quiet'} onClick={() => payNow(c)}>Mark paid</button>}{last && monthOf(last.d) === monthOf(today()) && <button className="tell paidnote" aria-label={`Paid ${money(last.p)} for ${b.t} on ${short(last.d)}. Change the amount`} onClick={() => setUI({ fix: { kind: 'bill', id: b.id, m: last.m } })}>Paid {money(last.p)} on {short(last.d)} <Sym n="edit" size={14} /></button>}</li> })}</ul>
-      : <><p className="soft">Rent, electricity, internet. I will remind you before each one is due.</p><Ideas open={open} /></>}</section>
+      return <li key={b.id} id={'bill-'+b.id}><button className="name" onClick={() => open({ b })} aria-label={`Change ${b.t}`}><i aria-hidden="true">{pic(b.t)}</i><span><b>{b.t}</b><span className={old ? 'hot' : 'soft'}>{old ? 'Was due' : b.auto ? 'Paid by itself' : 'Due'} {short(c.k)}, {inDays(c.k)}{n > 1 ? `, ${n} not paid` : ''}</span></span></button><strong>{money(b.p)}</strong>{!b.auto && <button className={c.m <= monthOf(today()) ? 'main' : 'quiet'} onClick={() => payNow(c)}>{c.k > today() ? 'Pay early' : 'Mark paid'}</button>}{last && monthOf(last.d) === monthOf(today()) && <button className="tell paidnote" aria-label={`Paid ${money(last.p)} for ${b.t} on ${short(last.d)}. Change the amount`} onClick={() => setUI({ fix: { kind: 'bill', id: b.id, m: last.m } })}>Paid {money(last.p)} on {short(last.d)} · due {fmt(last.k ?? dueDay(b, last.m), { day: 'numeric', month: 'short', year: 'numeric' })} <Sym n="edit" size={14} /></button>}</li> })}</ul>
+      : <><p className="soft">Rent, electricity, internet. I will remind you before each one is due.</p><Ideas open={open} /></>}<PaymentHistory /></section>
+}
+/** Keep every instalment accessible even after the next due date advances or the bill stops. */
+function PaymentHistory() {
+  const groups = bills().map(bill => ({
+    bill,
+    payments: settled(bill).sort((a, b) => b.d.localeCompare(a.d) || b.m.localeCompare(a.m))
+  })).filter(group => group.payments.length).sort((a, b) => b.payments[0].d.localeCompare(a.payments[0].d))
+  if (!groups.length) return null
+  const fullDate = (k: string) => fmt(k, { day: 'numeric', month: 'short', year: 'numeric' })
+  return <details className="gapt paymenthistory">
+    <summary>Payment history</summary>
+    <p className="soft small">Review recorded payments and undo any that were added by mistake.</p>
+    <div className="stack">{groups.map(({ bill, payments }) => <details key={bill.id}>
+      <summary>{bill.t} · {payments.length} {payments.length === 1 ? 'payment' : 'payments'}</summary>
+      <div className="stack">{payments.map(payment => {
+        const due = payment.k ?? dueDay(bill, payment.m)
+        return <div key={payment.m} className="paymententry">
+          <b>{money(payment.p)} · Due {fullDate(due)}</b>
+          <p className="soft">Paid {fullDate(payment.d)}</p>
+          <div className="row">
+            <button type="button" className="quiet" onClick={() => setUI({ fix: { kind: 'bill', id: bill.id, m: payment.m } })}>Edit amount</button>
+            {canUnpay(bill, payment.m) && <button type="button" className="quiet" onClick={() => {
+              if (confirm(`Undo the ${money(payment.p)} payment for ${bill.t} due ${fullDate(due)}? This removes the recorded payment from your budget.`)) {
+                const current = bills().find(b => b.id === bill.id)
+                if (current && canUnpay(current, payment.m)) change(() => unpay(bill.id, payment.m), 'Payment undone.')
+              }
+            }}>Undo payment</button>}
+          </div>
+        </div>
+      })}</div>
+    </details>)}</div>
+  </details>
 }
 function Subs({ open }: Open) {
   const l = running(true), m = perMonth(l), top = [...l].sort((a, b) => perMonth([b]) - perMonth([a]))[0]

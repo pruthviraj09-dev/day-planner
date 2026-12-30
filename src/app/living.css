@@ -886,6 +886,9 @@ dialog.paper { width:min(28rem,calc(100vw - 1.25rem)); padding:1.4rem 1.5rem; bo
 .whenday input { width:auto; min-width:0; min-height:2rem; padding:.2rem .55rem; font-size:.84rem }
 .bills li:has(.paidnote) { flex-wrap:wrap }
 .bills li .paidnote { flex-basis:100%; margin:0 0 .4rem; font-size:.84rem }
+.paymenthistory { overflow-wrap:anywhere }
+.paymenthistory .paymententry { border-top:1px solid var(--line); padding-top:.6rem; min-width:0 }
+.paymenthistory .paymententry .row { margin-top:.4rem }
 .fixsheet select { width:100%; margin-top:.3rem }
 .habsheet .dots.big { flex-wrap:wrap }
 .htop:has(.x + .x) { grid-template-columns:4.625rem minmax(0,1fr) auto auto; column-gap:.35rem }

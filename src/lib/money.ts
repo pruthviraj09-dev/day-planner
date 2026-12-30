@@ -35,7 +35,7 @@ export function settled(b: Bill): (Paid & { m: string })[] {
   if (b.auto && !b.off) for (let m = b.from; m <= monthOf(today()); m = nextMonth(m)) if (falls(b, m) && !b.paid?.[m] && dueDay(b, m) <= today()) out.push({ m, d: dueDay(b, m), p: b.p, k: dueDay(b, m) })
   return out
 }
-export const lastPaid = (b: Bill) => settled(b).sort((x, y) => y.d.localeCompare(x.d))[0] ?? null
+export const lastPaid = (b: Bill) => settled(b).sort((x, y) => y.d.localeCompare(x.d) || y.m.localeCompare(x.m))[0] ?? null
 /** Writes the automatic charges down, so a new price, date or stop never changes the past. */
 const keep = (b: Bill): Bill => ({ ...b, paid: Object.fromEntries(settled(b).map(({ m, d, p, k }) => [m, { d, p, k: k ?? dueDay(b, m) }])) })
 
@@ -47,7 +47,27 @@ export const editBill = (id: string, f: Form) => set(bills().map(b => {
   const old = keep(b), n = next(b), same = n?.k === f.k && b.every === f.every
   return { ...old, ...plan(f), ...(same ? { due: b.due, from: b.from } : {}) }
 }))
-export const pay = (c: Charge, p = c.p) => set(bills().map(b => b.id === c.b.id ? { ...b, paid: { ...b.paid, [c.m]: { d: today(), p, k: c.k } } } : b))
+export function pay(c: Charge, p = c.p): boolean {
+  const items = bills(), bill = items.find(b => b.id === c.b.id)
+  const charge = bill && next(bill)
+  // A repeated submission or a stale dialog must never record a different instalment.
+  if (!bill || !charge || charge.m !== c.m || charge.k !== c.k || !Number.isFinite(p) || p <= 0) return false
+  set(items.map(b => b.id === bill.id ? { ...b, paid: { ...b.paid, [charge.m]: { d: today(), p, k: charge.k } } } : b))
+  return true
+}
+
+/** A recorded payment can be removed unless the current automatic schedule would immediately count it again. */
+export const canUnpay = (b: Bill, m: string) => !!b.paid?.[m] &&
+  !(b.auto && !b.off && falls(b, m) && dueDay(b, m) <= today())
+
+export function unpay(id: string, m: string): boolean {
+  const items = bills(), bill = items.find(b => b.id === id)
+  if (!bill || !canUnpay(bill, m)) return false
+  const paid = { ...bill.paid }
+  delete paid[m]
+  set(items.map(b => b.id === id ? { ...b, paid } : b))
+  return true
+}
 /** Puts the paid amount right afterwards. */
 export const repay = (id: string, m: string, p: number) => set(bills().map(b => { if (b.id !== id) return b; const x = keep(b); return x.paid?.[m] ? { ...x, paid: { ...x.paid, [m]: { ...x.paid[m], p } } } : b }))
 /** Different every month, so it is worth asking how much it was: by its name, or because it was before. */

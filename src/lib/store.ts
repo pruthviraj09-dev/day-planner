@@ -133,7 +133,7 @@ export const ui = {
   /** something that would run past bedtime, see thief.ts */ thief: null as Late | null, /** the piggy bank: about to break, or just broken */ smash: null as 'open' | Won | null,
   /** finished before its time, see early.ts */ early: null as { k: string; id: string } | null,
   /** an offer to move the day after a late start or late work, see late.ts */ shift: null as { k: string; why: 'work' | 'wake'; from: number; at: number } | null, /** minutes slept, when that was far too little */ tired: null as { k: string; m: number } | null,
-  /** a small window to correct something about money */ fix: null as { kind: 'spend' | 'buy' | 'cost' | 'bill'; id: string; /** the month of the bill */ m?: string } | null,
+  /** a small window to correct something about money */ fix: null as { kind: 'spend' | 'buy' | 'cost' | 'bill' | 'bill-pay'; id: string; /** the month of the bill */ m?: string; /** confirmed due date */ due?: string } | null,
   focus: false, /** the week being planned */ week: null as string | null, cheer: null as string | null, /** the face that goes with it */ face: 'ok' as Pose, hop: 0, run: load<Run | null>('-run', null), draft: loadDraft(),
   ack: load<string>('-ack', ''),
 }
