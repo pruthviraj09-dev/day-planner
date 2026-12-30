@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { dragViewport } from './UX'
 
 const EDGE = 100, FAST = 900
 /** Carrying something to another place on the page, with the mouse or a finger. Places are marked with data-drop.
@@ -12,8 +13,8 @@ export function useCarry<T>(drop: (what: T, to: string) => void) {
     const id = e.pointerId, x0 = e.clientX, y0 = e.clientY; let x = x0, y = y0, on = false, to: string | null = null, raf = 0, last = 0
     if (grip) e.preventDefault()
     const step = (t: number) => {
-      const top = document.querySelector('nav.top')?.getBoundingClientRect().bottom ?? 0, dt = Math.min(.05, last ? (t - last) / 1e3 : 0); last = t
-      const up = top + EDGE - y, down = y - (innerHeight - EDGE), by = up > 0 ? -Math.min(1, up / EDGE) : down > 0 ? Math.min(1, down / EDGE) : 0
+      const { top, bottom } = dragViewport(), zone = Math.min(EDGE, Math.max(1, (bottom - top) / 4)), dt = Math.min(.05, last ? (t - last) / 1e3 : 0); last = t
+      const up = top + zone - y, down = y - (bottom - zone), by = up > 0 ? -Math.min(1, up / zone) : down > 0 ? Math.min(1, down / zone) : 0
       if (by) scrollBy(0, by * FAST * dt)
       if (ghost.current) ghost.current.style.transform = `translate(${x}px,${y}px) translate(-50%,-120%)`
       const n = (document.elementFromPoint(x, y)?.closest('[data-drop]') as HTMLElement | null)?.dataset.drop ?? null; if (n !== to) setOver(to = n)

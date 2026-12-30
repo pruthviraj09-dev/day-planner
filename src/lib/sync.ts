@@ -14,7 +14,7 @@ function take(rows: Row[]) {
     l.seen = Math.max(l.seen, r.rev)
     if (l.revs[r.id] === r.rev) continue // our own save, coming back
     l.revs[r.id] = r.rev
-    if (!(r.id in l.base)) { if (!same(D[r.id], r.data)) got[r.id] = r.data; continue }
+    if (!(r.id in l.base)) { const v = mergeDoc(r.id, undefined, r.data, r.data); if (!same(D[r.id], v)) got[r.id] = v; if (!same(v, r.data)) l.base[r.id] = r.data; continue }
     const v = mergeDoc(r.id, l.base[r.id], D[r.id], r.data); if (!same(v, D[r.id])) got[r.id] = v
     if (same(v, r.data)) delete l.base[r.id]; else l.base[r.id] = r.data
   }
@@ -46,8 +46,8 @@ export const fresh = (user: string): Link => ({ user, seen: 0, revs: {}, base: {
 /** Joins this browser to an account. `keep` adds what is saved here; where both have something, the account wins. */
 export async function join(user: string, remote: Remote, keep: boolean) {
   const mine = docs(), rows = await remote.pull(0), got: Record<string, any> = {}, l = fresh(user)
-  for (const r of rows) { l.revs[r.id] = r.rev; l.seen = Math.max(l.seen, r.rev); got[r.id] = r.data }
+  for (const r of rows) { l.revs[r.id] = r.rev; l.seen = Math.max(l.seen, r.rev); got[r.id] = mergeDoc(r.id, undefined, r.data, r.data); if (!same(got[r.id], r.data)) l.base[r.id] = r.data }
   if (keep) for (const id in mine) { const v = got[id] ? mergeDoc(id, undefined, got[id], mine[id]) : mine[id]; if (!same(v, got[id])) { l.base[id] = got[id] ?? null; got[id] = v } }
   setLink(null); setDocs(got, true); setLink(l)
-  if (keep) await round(remote)
+  if (Object.keys(l.base).length) await round(remote)
 }

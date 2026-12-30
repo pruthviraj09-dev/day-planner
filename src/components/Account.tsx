@@ -1,6 +1,8 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { change, cheer, plan, say, useStore } from '@/lib/store'
+import { createPortal } from 'react-dom'
+import { change, cheer, plan, say } from '@/lib/store'
+import { useStore } from '@/lib/use-store'
 import { cancelJoin, choose, cloud, explain, forgot, newPassword, online, setCloud, signIn, signOut, signUp, sync } from '@/lib/cloud'
 import { download, restore, unpack } from '@/lib/backup'
 import { unsaved } from '@/lib/sync'
@@ -47,15 +49,23 @@ function Choose() {
     {cloud.state !== 'ok' && cloud.error && <p className="hot" role="alert">{cloud.error}</p>}
     <div className="opts"><button className="main" disabled={busy} onClick={() => choose(false)}>Use the one from my account<small>What is only on this device is removed.</small></button>
       <button className="quiet" disabled={busy} onClick={() => choose(true)}>Put both together<small>Lists are joined. Where they differ, the account wins.</small></button></div>
-    <div className="row links"><button onClick={download}>Download a backup first</button><button onClick={cancelJoin}>Cancel and sign out</button></div></div></Box>
+    <div className="row links"><button onClick={() => download()}>Download a backup first</button><button onClick={cancelJoin}>Cancel and sign out</button></div></div></Box>
 }
 /** The windows about the account, on any page. */
 export function AccountWindows() { return cloud.recover ? <NewPassword /> : cloud.choose ? <Choose /> : cloud.open ? <SignIn /> : null }
 
-function readFile(f: File | undefined) {
-  f?.text().then(t => { const d = unpack(t); if (!d) return say('That is not a backup from this planner.'); change(() => restore(d), 'Your backup is back in place.'); cheer('Everything is back where it was. 🎉', 'party') })
+export function Restore({ children }: { children: React.ReactNode }) {
+  const [preview, setPreview] = useState<{ name: string; data: Record<string, object> } | null>(null)
+  const readFile = async (f: File | undefined) => {
+    if (!f) return
+    try {
+      const d = unpack(await f.text()); if (!d) return say('This backup is invalid or uses an unsupported version. Nothing was changed.')
+      setPreview({ name: f.name, data: d })
+    } catch { say('Could not read the backup. Nothing was changed.') }
+  }
+  return <><label className="quiet file"><input type="file" accept="application/json,.json" onChange={e => { void readFile(e.target.files?.[0]); e.target.value = '' }} />{children}</label>
+    {preview && createPortal(<Box close={() => setPreview(null)} className="acct"><div className="stack"><h2>Restore this backup?</h2><p>{preview.name}</p><p>{Object.keys(preview.data).length} saved records, including {Object.keys(preview.data).filter(k => k.startsWith('d-')).length} days. This replaces the current planner and will sync the replacement to your account.</p><p>A backup of the current planner will be downloaded first.</p><div className="row"><button className="main" onClick={() => { download('day-planner-before-restore'); change(() => restore(preview.data), 'Your backup is back in place.'); setPreview(null); cheer('Everything is back where it was. 🎉', 'party') }}>Restore backup</button><button className="quiet" onClick={() => setPreview(null)}>Cancel</button></div></div></Box>, document.body)}</>
 }
-export const Restore = ({ children }: { children: React.ReactNode }) => <label className="quiet file"><input type="file" accept="application/json,.json" onChange={e => { readFile(e.target.files?.[0]); e.target.value = '' }} />{children}</label>
 
 /** For the first visit: you may already have a planner somewhere else. */
 export const Already = () => <p className="row already">{online && !cloud.email && <button type="button" className="quiet" onClick={() => setCloud({ open: true })}><Sym n="user" />I already have an account</button>}{cloud.email && <span className="soft">Signed in as {cloud.email}</span>}<Restore><Sym n="up" />Open a backup</Restore></p>
@@ -75,6 +85,6 @@ export function AccountCard() {
           : <div className="row gapt"><button className="quiet" disabled={c.state === 'busy'} onClick={() => sync()}><Sym n="repeat" />Check now</button><button className="quiet" onClick={() => leave()}><Sym n="out" />Sign out</button></div>}<p className="soft gapt">Signing out takes the planner off this device. It stays in your account.</p></>
       : <><p className="soft">{plan() ? 'Sign in to have the same planner on your phone and your computer. What is here now moves into your account.' : ''}</p><button className="main gapt" onClick={() => setCloud({ open: true })}><Sym n="user" />Sign in or create an account</button></>}</div>
     <div><h2>On your phone</h2>{inApp ? <p className="soft">You are using it as an app. Nice!</p> : apple ? <p className="soft">In Safari, tap Share, then “Add to Home Screen”. Open it from there and sign in.</p> : <><p className="soft">Open this page on your phone, then choose “Add to Home screen” or “Install app” in the browser menu.</p>{offer && <button className="quiet gapt" onClick={() => offer?.prompt()}><Sym n="phone" />Install on this device</button>}</>}</div>
-    <div><h2>Backup</h2><p className="soft">One file with everything in it. Opening one replaces what is here, and you can undo that.</p><div className="row gapt"><button className="quiet" onClick={download}><Sym n="down" />Download a backup</button><Restore><Sym n="up" />Open a backup</Restore></div></div>
+    <div><h2>Backup</h2><p className="soft">One file with everything in it. Opening one replaces what is here, and you can undo that.</p><div className="row gapt"><button className="quiet" onClick={() => download()}><Sym n="down" />Download a backup</button><Restore><Sym n="up" />Open a backup</Restore></div></div>
   </div>
 }

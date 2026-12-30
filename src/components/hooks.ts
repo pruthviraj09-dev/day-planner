@@ -1,10 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { nowMin, span, today, type Block } from '@/lib/time'
-import { blocks, change, cheer, day, patchDay, setDay, setMissed, setUI, ui } from '@/lib/store'
+import { prefs, blocks, change, cheer, day, patchDay, setDay, setMissed, setUI, ui } from '@/lib/store'
 import { rowCheer } from '@/lib/track'
 import { buyDone, unpriced } from '@/lib/buy'
-import { freshSteps } from '@/lib/tasks'
-import { isRep } from '@/lib/repeat'
 import { FIXED, good } from '@/lib/engine'
 import { boss, isBoss } from '@/lib/boss'
 import { learnable, setReal } from '@/lib/honest'
@@ -17,7 +15,7 @@ const YAY = ['One more done. ✅', 'Good progress. 🙌', 'That is off your mind
 
 export function tick(k: string, id: string, done: boolean, msg?: string) {
   const was = blocks(k), b = was.map(x => x.id === id ? { ...x, d: done, x: false } : x)
-  setDay(k, b); const o = b.find(x => x.id === id); if (o) { buyDone(o.t, k, done); if (done && isRep(id)) freshSteps(o.t) }
+  setDay(k, b); const o = b.find(x => x.id === id); if (o) { buyDone(o.t, k, done) }
   if (ui.run?.id === id && ui.run.k === k) {
     // how long it really took, with extra time counted; a timer that was forgotten tells nothing
     const r = ui.run, m = r.m - (r.end - Date.now()) / 60e3, over = m - r.m
@@ -74,4 +72,4 @@ export function begin(o: Block) {
 /** How big 1rem is against 16px. The page grows with the screen, so things drawn in pixels follow it. */
 export const useUnit = () => useSyncExternalStore(f => { addEventListener('resize', f); return () => removeEventListener('resize', f) }, () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16, () => 1)
 /** On a phone the row of tabs scrolls: keep the chosen one in sight. */
-export const useTabs = (tab: string) => useEffect(() => { const b = document.querySelector<HTMLElement>('.tabs [aria-pressed=true]'), r = b?.parentElement; if (b && r) r.scrollTo({ left: b.offsetLeft - r.offsetLeft - (r.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }) }, [tab])
+export const useTabs = (tab: string) => useEffect(() => { const b = document.querySelector<HTMLElement>('.tabs [aria-pressed=true]'), r = b?.parentElement; if (b && r) r.scrollTo({ left: b.offsetLeft - r.offsetLeft - (r.clientWidth - b.offsetWidth) / 2, behavior: prefs().reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }) }, [tab])

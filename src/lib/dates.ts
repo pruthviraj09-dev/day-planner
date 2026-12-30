@@ -18,14 +18,14 @@ export function comingUp(span = 60) {
 }
 /** Adds something to a day: at its own time when it has one, otherwise in the first good free gap. Null means it went to the waiting list. */
 export function addTo(k: string, task: Task, text: string): Option | null {
-  const day = task.k ?? k, o = task.start != null ? onDay({ ...task, k: day }, day).find(x => x.kind === 'at' && !x.off) : suggest({ ...task, k: day }).find(x => x.kind === 'free' || x.kind === 'ease' || x.kind === 'shift')
-  if (o) setDay(o.k, o.b); else setLater([...later(), { id: uid(), text, t: task.t, m: task.m }])
+  const day = task.k ?? k, o = task.start != null ? onDay({ ...task, k: day }, day).find(x => x.kind === 'at' && !x.off && !x.replaces) : suggest({ ...task, k: day }).find(x => x.kind === 'free' || x.kind === 'ease' || x.kind === 'shift')
+  if (o) setDay(o.k, o.b); else setLater([...later(), { id: uid(), text, t: task.t, m: task.m, timing: task }])
   return o ?? null
 }
 /** Moves an added thing to another day, at the same time if that is free there, then in a free gap, then by making room as adding does. */
 export function moveDay(o: Block, from: string, to: string): Option | null {
   if (from === to || to < today()) return null
-  const all = onDay({ t: o.t, m: o.z - o.a, k: to, start: o.a, lo: 0, hi: 1440 }, to), spot = all.find(x => x.kind === 'at' && x.score === 1000) ?? all.find(x => x.kind === 'free') ?? all.find(x => x.kind === 'at' && !x.off) ?? all.find(x => x.kind === 'ease' || x.kind === 'shift')
+  const all = onDay({ t: o.t, m: o.z - o.a, taskId: o.taskId ?? (o.n ? o.id : `${from}:${o.id}`), k: to, start: o.a, lo: 0, hi: 1440 }, to), spot = all.find(x => x.kind === 'at' && x.score === 1000) ?? all.find(x => x.kind === 'free') ?? all.find(x => x.kind === 'at' && !x.off && !x.replaces) ?? all.find(x => x.kind === 'ease' || x.kind === 'shift')
   if (!spot) return null
   setDay(from, blocks(from).filter(b => b.id !== o.id)); setDay(to, spot.b)
   return spot

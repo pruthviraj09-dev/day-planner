@@ -11,7 +11,7 @@ const HARD = /\b(study|learn\w*|report|cod(e|ing)|project|presentation|writ(e|in
 export const APPT = /\b(meeting|stand-?up|class|school|doctor|dentist|appointment|interview|flight)\b/i
 
 export type Kind = 'at' | 'free' | 'lunch' | 'ease' | 'swap' | 'shift'
-export type Option = { k: string; a: number; why: string; score: number; kind: Kind; b: Block[]; off?: boolean }
+export type Option = { k: string; a: number; why: string; score: number; kind: Kind; b: Block[]; off?: boolean; replaces?: boolean; source?: Block[] }
 type Moved = [string, number][]
 
 export const CATS = {
@@ -23,6 +23,8 @@ export const cat = (t: string): Cat =>
   JOB.test(t) || /\bmeeting\b/i.test(t) ? 'work' : /commut|travel|\bdrive\b|\btrain\b/i.test(t) && !/\blearn/i.test(t) ? 'travel' : /lunch|dinner|breakfast|cook|snack|\btea\b|coffee/i.test(t) ? 'food'
     : /gym|workout|walk|run\b|yoga|exercise|stretch|meditat|doctor|dentist|swim|water/i.test(t) ? 'health' : EASY.test(t) ? 'chill'
       : /clean|laundry|chore|grocer|dishes|\bshop|wake|ready|\brent|\bbill/i.test(t) ? 'home' : known(t)?.cat ?? 'other'
+
+export const protectedBlock = (o: Block) => !!(o.d || o.x || o.n || /^[ph]/.test(o.id) || FIXED.test(o.t))
 
 const names = (a: string[]) => a.length < 3 ? a.join(' and ') : `${a[0]}, ${a[1]} and ${a.length - 2} more`
 export const carve = (b: Block[], a: number, z: number) => {
@@ -47,11 +49,11 @@ const movedText = (mv: Moved) => { const n = names(mv.map(x => x[0])); return mv
 
 const PEAK = { morning: [0, 720], afternoon: [720, 1080], evening: [1080, 1440] }
 export function onDay(task: Task, k: string, opt: { skip?: string; from?: Block[]; anytime?: boolean; id?: string } = {}): Option[] {
-  const b = sort((opt.from ?? blocks(k)).filter(o => o.id !== opt.skip)), out: Option[] = [], m = task.m
+  const source = opt.from ?? blocks(k), b = sort(source.filter(o => o.id !== opt.skip)), out: Option[] = [], m = task.m
   const lim = Math.min(1440, bed(k)), up = wake(k), pk = PEAK[prefs().peak], hard = HARD.test(task.t)
   const push = (kind: Kind, a: number, why: string, score: number, nb: Block[], off = false) => {
     const fresh = hard && kind !== 'at' && a >= pk[0] && a < pk[1]
-    out.push({ k, a, kind, off, why: why + (fresh ? ` It is also your fresh time of day.` : ''), score: score + (fresh ? 16 : 0), b: sort([...nb, { id: opt.id ?? uid(), a, z: a + m, t: task.t, ...(opt.id ? {} : { n: 1 as const }) }]) })
+    out.push({ k, a, kind, off, source: opt.from ? undefined : source, replaces: kind === 'at' && score === 900, why: why + (fresh ? ` It is also your fresh time of day.` : ''), score: score + (fresh ? 16 : 0), b: sort([...nb, { id: opt.id ?? uid(), a, z: a + m, t: task.t, ...(task.taskId ? { taskId: task.taskId } : {}), ...(opt.id ? {} : { n: 1 as const }) }]) })
   }
   const open = DAYTIME.test(task.t)
   let lo = Math.max(up, task.lo, open ? 540 : 0)
@@ -64,7 +66,7 @@ export function onDay(task: Task, k: string, opt: { skip?: string; from?: Block[
     else {
       const sh = shove(b, s, m, lim), job = hit.some(x => JOB.test(x.t))
       if (sh) push('at', s, movedText(sh.moved), 950, sh.b)
-      push('at', s, job ? 'This is inside your work hours, so you would need time off.' : `${names([...new Set(hit.map(x => x.t))])} ${hit.length > 1 ? 'give' : 'gives'} up that time.`, 900, carve(b, s, s + m), job)
+      if (hit.every(o => !protectedBlock(o) || JOB.test(o.t) && !APPT.test(o.t) && !o.d && !o.x && !o.n && !/^[ph]/.test(o.id))) push('at', s, job ? 'This is inside your work hours, so you would need time off.' : `${names([...new Set(hit.map(x => x.t))])} ${hit.length > 1 ? 'give' : 'gives'} up that time.`, 900, carve(b, s, s + m), job)
     }
   }
   // 1. time that is already free
@@ -79,7 +81,7 @@ export function onDay(task: Task, k: string, opt: { skip?: string; from?: Block[
     if (x.z > end) { end = x.z; prev = x }
   }
   for (const x of b) {
-    if (x.d || x.x || x.a < lo || x.z > hi) continue
+    if (protectedBlock(x) || x.a < lo || x.z > hi) continue
     const len = x.z - x.a
     // 2. a short errand in the lunch break
     if (/\blunch\b/i.test(x.t) && m <= 30 && len >= m * 2) push('lunch', x.z - m, `In your lunch break. You still get ${span(len - m)} to eat.`, OFFICE.test(task.t) ? 125 : 78, carve(b, x.z - m, x.z))
@@ -95,11 +97,11 @@ export function onDay(task: Task, k: string, opt: { skip?: string; from?: Block[
   return out.sort((x, y) => y.score - x.score)
 }
 
-export function suggest(task: Task, skip?: string, view = today()): Option[] {
-  const base = task.k || (view < today() ? today() : view)
-  const o = onDay(task, base, { skip })
+export function suggest(task: Task, skip?: string, view = today(), skipDay = view): Option[] {
+  const base = task.k && task.k >= today() ? task.k : (view < today() ? today() : view)
+  const o = onDay(task, base, { skip: base === skipDay ? skip : undefined })
   const few = o.length < 2 // late in the day: offer more from the next one
-  const more = (k: string, less: number) => o.push(...onDay(task, k, { skip }).slice(0, few ? 3 : 1).map(x => ({ ...x, score: x.score - less })))
+  const more = (k: string, less: number) => o.push(...onDay(task, k, { skip: k === skipDay ? skip : undefined }).slice(0, few ? 3 : 1).map(x => ({ ...x, score: x.score - less })))
   const away = DAYTIME.test(task.t)
   if (!task.k && (task.start == null || away && o.every(x => x.off))) {
     more(add(base, 1), 35)
@@ -120,7 +122,7 @@ export const slot = (o: Option) => {
 /** Drag or resize: into free time, or pushing what follows; null when it would hit something fixed or sleep. */
 export function move(k: string, id: string, a: number, z: number): Block[] | null {
   const all = blocks(k), me = all.find(b => b.id === id), rest = all.filter(b => b.id !== id), lim = Math.min(1440, bed(k))
-  if (!me || a < Math.min(wake(k), me.a) || z > lim) return null
+  if (!me || !Number.isFinite(a) || !Number.isFinite(z) || z <= a || a < Math.min(wake(k), me.a) || z > lim) return null
   const nb = rest.some(o => o.a < z && o.z > a) ? shove(rest, a, z - a, lim)?.b : rest
   return nb ? sort([...nb, { ...me, a, z }]) : null
 }
@@ -135,14 +137,14 @@ export function aim(k: string, id: string, a: number, z: number): { a: number; z
 
 /** Running late: whatever is on now takes `by` more minutes and the rest of the day is laid out again. Easy things shrink first, then drop; tasks go to the waiting list. */
 export function runLate(all: Block[], now: number, by: number, lim: number): { b: Block[]; shorter: string[]; dropped: Block[] } {
-  const past = all.filter(b => b.z <= now || (b.d || b.x) && b.a <= now), rest = all.filter(b => !past.includes(b)), firm = rest.filter(b => APPT.test(b.t) && b.a > now)
+  const past = all.filter(b => b.z <= now || (b.d || b.x) && b.a <= now), rest = all.filter(b => !past.includes(b)), firm = rest.filter(b => (APPT.test(b.t) || b.d || b.x) && b.a > now)
   let line = rest.filter(b => !firm.includes(b))
   const shorter: string[] = [], dropped: Block[] = []
   const lay = () => {
     let cur = now + by
     const out: Block[] = []
     for (const o of line) {
-      if (o.a <= now) { const z = JOB.test(o.t) && line.some(x => x !== o && JOB.test(x.t)) ? o.z + by : Math.max(o.z + by, now + by); out.push({ ...o, z }); cur = z; continue }
+      if (o.a <= now) { const end = JOB.test(o.t) && line.some(x => x !== o && JOB.test(x.t)) ? o.z + by : Math.max(o.z + by, now + by), z = Math.min(end, ...firm.filter(f => f.a >= o.z).map(f => f.a), lim); out.push({ ...o, z: Math.max(o.a + 1, z) }); cur = Math.max(cur, z); continue }
       let a = Math.max(o.a, cur), len = o.z - o.a
       if (JOB.test(o.t)) { if (o.z - a < 5) continue; len = o.z - a } // the working day still ends on time
       for (const f of firm) if (a < f.z && a + len > f.a) a = f.z
@@ -152,7 +154,7 @@ export function runLate(all: Block[], now: number, by: number, lim: number): { b
   }
   let out = lay()
   const over = () => out.some(b => b.z > lim)
-  if (over()) { line = line.map(o => { const l = o.z - o.a; if (o.a <= now || !EASY.test(o.t) || l <= 20) return o; shorter.push(o.t); return { ...o, z: o.a + Math.max(15, Math.round(l / 10) * 5) } }); out = lay() }
+  if (over()) { line = line.map(o => { const l = o.z - o.a; if (o.a <= now || protectedBlock(o) || !EASY.test(o.t) || l <= 20) return o; shorter.push(o.t); return { ...o, z: o.a + Math.max(15, Math.round(l / 10) * 5) } }); out = lay() }
   while (over()) {
     const soft = line.filter(o => o.a > now && !JOB.test(o.t) && !/commut/i.test(o.t))
     const x = soft.filter(o => EASY.test(o.t)).pop() ?? soft.filter(o => o.n).pop() ?? soft.pop()
@@ -164,10 +166,12 @@ export function runLate(all: Block[], now: number, by: number, lim: number): { b
 
 /** How a day off joins up with the days around it, and whether one day of leave makes it better. */
 export function stretch(k: string): string {
-  const run = (off: (x: string) => boolean) => { let a = k, z = k; while (off(add(a, -1))) a = add(a, -1); while (off(add(z, 1))) z = add(z, 1); return Math.round((+date(z) - +date(a)) / 864e5) + 1 }
+  if (!prefs().work.length) return 'No working days configured.'
+  const run = (off: (x: string) => boolean) => { let a = k, z = k; for (let i = 0; i < 366 && off(add(a, -1)); i++) a = add(a, -1); for (let i = 0; i < 366 && off(add(z, 1)); i++) z = add(z, 1); return Math.round((+date(z) - +date(a)) / 864e5) + 1 }
   const n = run(isOff)
   for (const side of [-1, 1]) {
-    let x = k; while (isOff(x)) x = add(x, side)
+    let x = k; for (let i = 0; i < 366 && isOff(x); i++) x = add(x, side)
+    if (isOff(x)) continue
     const w = run(y => y === x || isOff(y))
     if (w >= 4 && w - n >= 2) return `Take ${date(x).toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'short' })} off too and you get ${w} days in a row.`
   }

@@ -20,7 +20,7 @@ export function Reminders() {
           : s === 'unable' ? <p className="tip gapt">This browser cannot receive reminders. Chrome, Edge and Firefox can.</p>
             : s === 'blocked' ? <p className="tip gapt">Notifications are blocked for this page. Allow them in your browser’s settings for this site, then reload.</p>
               : <div className="row gapt">{s === 'on' ? <><button className="quiet" onClick={test}><Sym n="bell" />Send a test</button><button className="quiet" disabled={busy} onClick={() => flip(false)}>Turn off here</button></> : <button className="main" disabled={busy || s === 'wait'} onClick={() => flip(true)}><Sym n="bell" />{busy ? 'One moment…' : 'Turn on reminders'}</button>}</div>}
-    {err && <p className="hot gapt" role="alert">{err}</p>}
+    {(err || cloud.reminderError) && <p className="hot gapt" role="alert">{err || `Reminders could not be scheduled: ${cloud.reminderError}`}</p>}{ready && s === 'on' && cloud.reminderUntil && <p className="soft gapt">Reminders scheduled through {new Date(cloud.reminderUntil).toLocaleDateString()}.</p>}
     {ready && s === 'on' && <><fieldset className="kinds"><legend>What should I remind you of?</legend>{RINGS.map(([id, n, how]) => <label key={id} className="check"><input type="checkbox" checked={on.includes(id)} onChange={e => setRing(id, e.target.checked)} /><span>{n}<span className="soft">{how}</span></span></label>)}</fieldset>
       {on.includes('tasks') && <div className="row lens gapt" role="group" aria-label="How long before an activity">{[0, 5, 10, 15, 30].map(v => <button key={v} aria-pressed={lead() === v} onClick={() => setPrefs({ lead: v })}>{v ? `${v} min before` : 'On time'}</button>)}</div>}</>}
   </div>

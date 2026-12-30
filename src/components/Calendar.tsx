@@ -2,7 +2,8 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { add, clock, date, fmt, key, nowMin, readTask, span, today, type Block } from '@/lib/time'
-import { bed, blocks, change, holidays, isOff, leaves, say, setHolidays, setUI, useStore, wake } from '@/lib/store'
+import { prefs, bed, blocks, change, holidays, isOff, leaves, say, setHolidays, setUI, ui, wake } from '@/lib/store'
+import { useStore } from '@/lib/use-store'
 import { cat, CATS, good, stretch } from '@/lib/engine'
 import { addTo, comingUp, monthFacts, moveDay } from '@/lib/dates'
 import { useTick, useUnit } from './hooks'
@@ -21,6 +22,7 @@ import { PlanButton } from './PlanWeek'
 import { learned } from '@/lib/honest'
 import { tooLate } from '@/lib/thief'
 import { Sym } from './Sym'
+import { useSwipe } from './UX'
 
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], monday = (x: string) => add(x, -((date(x).getDay() + 6) % 7))
 const away = (k: string) => { const n = Math.round((+date(k) - +date(today())) / 864e5); return !n ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : n > 0 ? `In ${n} days` : `${-n} days ago` }
@@ -28,8 +30,17 @@ const away = (k: string) => { const n = Math.round((+date(k) - +date(today())) /
 export function Calendar() {
   useStore(); useTick(60e3)
   const router = useRouter(), [view, setView] = useState<'month' | 'week'>('month'), [k, setK] = useState(today())
+  const target = ui.calendarTarget
+  useEffect(() => { if (target && k !== target) setK(target) }, [target, k])
+  useEffect(() => {
+    if (!target || target !== k) return
+    const el = document.getElementById('calendar-preview')
+    el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: 'center' })
+    setUI({ calendarTarget: null })
+  }, [target, k])
   const d = date(k), first = key(new Date(d.getFullYear(), d.getMonth(), 1)), days = Array.from({ length: 7 }, (_, i) => add(monday(k), i))
   const shift = (n: number) => setK(view === 'week' ? add(k, n * 7) : key(new Date(d.getFullYear(), d.getMonth() + n, 1)))
+  const swipe = useSwipe(shift)
   const open = (x: string, id: string | null = null) => { setUI({ sel: x, open: id, ask: null }); router.push('/') }
   // things you added can be dragged to another day
   const held = useRef<{ o: Block; k: string } | null>(null), [over, setOver] = useState<string | null>(null)
@@ -45,16 +56,16 @@ export function Calendar() {
   useEffect(() => { const el = strip.current, c = el?.children[month] as HTMLElement | undefined; if (el && c) el.scrollLeft = c.offsetLeft - (el.clientWidth - c.offsetWidth) / 2 }, [month])
   const f = monthFacts(k), ahead = comingUp()
   return <div className="w page cal">
-    <div className="calhead"><h1>{view === 'month' ? <>{fmt(k, { month: 'long' })} <em>{d.getFullYear()}</em></> : <>{fmt(days[0], { day: 'numeric', month: 'short' })} <em>to {fmt(days[6], { day: 'numeric', month: 'short' })}</em></>}</h1>
+    <div className="calhead" {...swipe}><h1>{view === 'month' ? <>{fmt(k, { month: 'long' })} <em>{d.getFullYear()}</em></> : <>{fmt(days[0], { day: 'numeric', month: 'short' })} <em>to {fmt(days[6], { day: 'numeric', month: 'short' })}</em></>}</h1>
       <div className="row"><div className="ampm" role="group" aria-label="View"><button aria-pressed={view === 'month'} onClick={() => setView('month')}>Month</button><button aria-pressed={view === 'week'} onClick={() => setView('week')}>Week</button></div>
         <button className="quiet" aria-label="Earlier" onClick={() => shift(-1)}><Sym n="prev" /></button><button className="quiet" onClick={() => setK(today())}><Sym n="today" />Today</button><button className="quiet" aria-label="Later" onClick={() => shift(1)}><Sym n="next" /></button><PlanButton /></div></div>
     <p className="soft">{f.work} work days and {f.off} days off{f.holidays ? `, with ${f.holidays} ${f.holidays === 1 ? 'holiday' : 'holidays'}` : ''}.{f.best.n >= 3 ? ` Longest break: ${f.best.n} days from ${fmt(f.best.from, { weekday: 'long', day: 'numeric', month: 'short' })}.` : ''}</p>
     <div className="months" ref={strip} role="group" aria-label="Jump to a month">{Array.from({ length: 12 }, (_, i) => { const x = key(new Date(d.getFullYear(), i, 1)); return <button key={i} aria-pressed={i === d.getMonth()} onClick={() => setK(x.slice(0, 7) === today().slice(0, 7) ? today() : x)}>{fmt(x, { month: 'short' })}</button> })}</div>
     <div className={view}><div className="calmain">{view === 'month' ? <Month k={k} first={first} set={setK} open={open} lift={lift} land={land} over={over} /> : <Week days={days} k={k} set={setK} open={open} lift={lift} land={land} over={over} />}<BuyList key={k.slice(0, 7)} m={k.slice(0, 7)} /></div>
       <Preview key={k} k={k} open={open} /></div>
-    <LeaveCard show={x => { setK(x); scrollTo({ top: 0, behavior: 'smooth' }) }} />
+    <LeaveCard show={x => { setK(x); scrollTo({ top: 0, behavior: prefs().reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }) }} />
     <section className="sheet flat"><div className="lede"><h2>Coming up</h2></div>
-      {ahead.length ? <ol className="prints">{ahead.slice(0, 14).map((c, i) => <li key={c.k + (c.o?.id ?? i)}><button className="print" onClick={() => { setK(c.k); scrollTo({ top: 0, behavior: 'smooth' }) }}><Art t={c.o ? c.t : 'Holiday'} /><em>{away(c.k)}</em><b>{c.t}</b><span>{fmt(c.k, { weekday: 'short', day: 'numeric', month: 'short' })}{c.o ? `, ${clock(c.o.a)}` : ''}</span></button></li>)}</ol>
+      {ahead.length ? <ol className="prints">{ahead.slice(0, 14).map((c, i) => <li key={c.k + (c.o?.id ?? i)}><button className="print" onClick={() => { setK(c.k); scrollTo({ top: 0, behavior: prefs().reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }) }}><Art t={c.o ? c.t : 'Holiday'} /><em>{away(c.k)}</em><b>{c.t}</b><span>{fmt(c.k, { weekday: 'short', day: 'numeric', month: 'short' })}{c.o ? `, ${clock(c.o.a)}` : ''}</span></button></li>)}</ol>
         : <p className="soft lede">Holidays and anything you add to a day will show up here.</p>}</section>
   </div>
 }
@@ -105,7 +116,7 @@ function Preview({ k, open }: { k: string; open: Tools['open'] }) {
     say(at ? `${task.t} is on ${fmt(at.k, { weekday: 'long', day: 'numeric', month: 'short' })} at ${clock(at.a)}.` : `No free time for ${task.t} then. It is on your Tasks page.`, true); setText('')
   }
   const [p, line] = mood(k)
-  return <aside className="peek"><Buddy p={p} say={line} /><section className="panel">
+  return <aside id="calendar-preview" tabIndex={-1} className="peek"><Buddy p={p} say={line} /><section className="panel">
     <div className="head"><div><p className="when">{away(k)}</p><h2>{fmt(k, { weekday: 'long', day: 'numeric', month: 'long' })}</h2></div></div>
     {hol[k] && <div className="holcard"><Art t="Holiday" /><p><b>{hol[k]}</b>Company holiday, no work.</p></div>}
     {k in leaves() && !hol[k] && <div className="holcard"><Art t="Holiday" /><p><b>Your leave</b>No work that day.</p></div>}

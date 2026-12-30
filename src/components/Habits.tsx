@@ -4,7 +4,8 @@ import { Art } from './Art'
 import { showEdit } from './Editor'
 import { Hero, Me } from './Me'
 import { add, date, fmt, span, today, uid } from '@/lib/time'
-import { blocks, change, cheer, editHabit, habitDone, habitDue, habits, setHabits, tickHabit, useStore, type Habit } from '@/lib/store'
+import { blocks, change, cheer, editHabit, habitDone, habitDue, habits, setHabits, tickHabit, type Habit } from '@/lib/store'
+import { useStore } from '@/lib/use-store'
 import { streak } from '@/lib/streak'
 import { Quits } from './Quit'
 import { Sym } from './Sym'
@@ -43,7 +44,7 @@ export function Habits() {
   const all = due.length > 0 && did === due.length
   return <div className="w page"><Hero p={all ? 'party' : did ? 'love' : 'plant'} say={all ? 'All of them! Look at you go.' : !list.length ? 'Plant one small habit. I will help you water it.' : did ? `${due.length - did} to go. They grow a little every day.` : 'Small habits grow like plants. A little every day.'}><h1>{due.length ? <>{did} of {due.length} <em>done today.</em></> : <>Small things, <em>often.</em></>}</h1><p className="soft">I place each habit in free time on its days, never over work or sleep.</p></Hero>
     {list.length ? <ul className="habs">{list.map(h => { const n = streak(h), isDue = due.includes(h), ok = habitDone(h.id, t0), placed = !isDue || blocks(t0).some(b => b.id === 'h' + h.id)
-      return <li key={h.id} className="panel"><div className="htop"><Art t={h.t} /><div><h2>{h.t}</h2><p className="soft">{when0(h)}{placed ? '' : '. No free time for it today'}</p><p className="streak">{n > 1 && <Sym n="fire" size={22} />}<b>{n}</b> {n === 1 ? 'time' : 'times'} in a row</p></div>
+      return <li key={h.id} id={'habit-'+h.id} className="panel"><div className="htop"><Art t={h.t} /><div><h2>{h.t}</h2><p className="soft">{when0(h)}{placed ? '' : '. No free time for it today'}</p><p className="streak">{n > 1 && <Sym n="fire" size={22} />}<b>{n}</b> {n === 1 ? 'time' : 'times'} in a row</p></div>
         <button className="x" aria-label={`Change ${h.t}`} title="Change" onClick={() => setEdit(h)}><Sym n="edit" size={18} /></button><button className="x" aria-label={`Remove ${h.t}`} onClick={() => change(() => setHabits(list.filter(x => x.id !== h.id)), `${h.t} removed.`)}><Sym n="x" size={18} /></button></div>
         <div className="weeks">{ORDER.map(d => <small key={d} className="soft" aria-hidden="true">{D[d][0]}</small>)}{Array.from({ length: 28 }, (_, i) => add(mon, i - 21)).map(k => { const on = habitDue(h, k), past = k <= t0, edit = on && past && k > add(t0, -7), c = habitDone(h.id, k)
           return edit ? <button key={k} aria-pressed={c} className={k === t0 ? 'now' : ''} aria-label={`${h.t}, ${fmt(k, { weekday: 'long', day: 'numeric', month: 'long' })}`} onClick={() => flip(h, k)}>{date(k).getDate()}</button> : <i key={k} className={c ? 'c' : on ? past ? 'o' : 'f' : ''} /> })}</div>

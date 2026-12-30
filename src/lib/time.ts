@@ -1,5 +1,5 @@
-export type Block = { id: string; a: number; z: number; t: string; n?: 1; d?: boolean; /** missed */ x?: boolean; /** what was done instead of a missed thing */ i?: string }
-export type Task = { t: string; m: number; k: string | null; start: number | null; lo: number; hi: number }
+export type Block = { id: string; a: number; z: number; t: string; taskId?: string; n?: 1; d?: boolean; /** missed */ x?: boolean; /** what was done instead of a missed thing */ i?: string }
+export type Task = { t: string; m: number; k: string | null; start: number | null; lo: number; hi: number; taskId?: string }
 
 export const SLEEP = 480
 const T = '(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm)?'
@@ -13,8 +13,29 @@ export const hhmm = (m: number) => m >= 1440 ? '23:59' : `${String(Math.floor(m 
 export const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 export const date = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d) }
 export const add = (k: string, n: number) => { const d = date(k); d.setDate(d.getDate() + n); return key(d) }
-export const today = () => key(new Date())
-export const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() }
+let calendarZone: string | undefined
+let calendarFormatter: Intl.DateTimeFormat | undefined
+export const timeZone = () => calendarZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+export function inCalendarZone<T>(zone: string, fn: () => T): T {
+  const old = calendarZone, oldFormatter = calendarFormatter; calendarFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); calendarZone = zone; try { return fn() } finally { calendarZone = old; calendarFormatter = oldFormatter }
+}
+function zoned(t: number, zone: string) {
+  const parts = Object.fromEntries((calendarFormatter ?? new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })).formatToParts(t).map(p => [p.type, p.value]))
+  return { k: `${parts.year}-${parts.month}-${parts.day}`, m: +parts.hour * 60 + +parts.minute }
+}
+export const today = () => calendarZone ? zoned(Date.now(), calendarZone).k : key(new Date())
+export const nowMin = () => { if (calendarZone) return zoned(Date.now(), calendarZone).m; const d = new Date(); return d.getHours() * 60 + d.getMinutes() }
+/** Convert a planner-local day and minute into a real instant. For an ambiguous DST hour use the earlier occurrence. */
+export function atMinute(k: string, m: number): Date {
+  const d = date(k); if (!calendarZone) return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, m)
+  const target = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 0, m), candidates = new Set<number>()
+  for (const offset of [-864e5, 0, 864e5]) {
+    const instant = target + offset, p = zoned(instant, calendarZone), local = Date.parse(p.k + 'T00:00:00Z') + p.m * 60e3
+    candidates.add(target - (local - instant))
+  }
+  const values = [...candidates].sort((a,b) => a-b), localAt = (t: number) => { const p = zoned(t, calendarZone!); return Date.parse(p.k + 'T00:00:00Z') + p.m * 60e3 }
+  return new Date(values.find(t => localAt(t) === target) ?? values.find(t => localAt(t) > target) ?? values.at(-1)!)
+}
 export const fmt = (k: string, o: Intl.DateTimeFormatOptions) => date(k).toLocaleDateString('en', o)
 export const dayName = (k: string) => k === today() ? 'Today' : k === add(today(), 1) ? 'Tomorrow' : fmt(k, { weekday: 'long', day: 'numeric', month: 'short' })
 export const sort = (b: Block[]) => b.sort((x, y) => x.a - y.a || x.z - y.z)

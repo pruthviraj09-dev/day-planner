@@ -30,7 +30,7 @@ function Sheet({ x, close }: { x?: Trip; close: () => void }) {
 /** One trip: what is left, and what each day can take. */
 function One({ x, edit }: { x: Trip; edit: () => void }) {
   const v = tripView(x), [all, setAll] = useState(false), over = v.left < 0
-  return <li className="tripone"><div className="head"><h3>{tripFace(x.t)} {x.t}</h3><button className="quiet" aria-label={`Change ${x.t}`} onClick={edit}>Change</button></div>
+  return <li className="tripone" id={'trip-'+x.id}><div className="head"><h3>{tripFace(x.t)} {x.t}</h3><button className="quiet" aria-label={`Change ${x.t}`} onClick={edit}>Change</button></div>
     <p className="soft">{span(x)}, {v.on ? `day ${v.n} of ${v.days}` : v.wait > 0 ? `starts ${inDays(x.from)}` : 'just over'}</p>
     <p><strong className={`big ${over ? 'hot' : ''}`}>{money(Math.abs(v.left))}</strong> {over ? 'over' : 'left'} of {money(x.p)}</p>
     <div className={`meter ${over ? 'over' : ''}`} role="img" aria-label={`${money(v.spent)} of ${money(x.p)} spent`}><i style={{ width: `${v.part * 100}%` }} /></div>
@@ -40,10 +40,10 @@ function One({ x, edit }: { x: Trip; edit: () => void }) {
 }
 export function TripCard() {
   const [form, setForm] = useState<{ x?: Trip } | null>(null), l = open(), old = trips().filter(x => !l.includes(x)).sort((a, b) => b.from.localeCompare(a.from))
-  return <section className="panel tripcard"><div className="head"><h2 className="with"><Sym n="trip" size={24} />Trips and festivals</h2></div>
+  return <section id="trips" className="panel tripcard"><div className="head"><h2 className="with"><Sym n="trip" size={24} />Trips and festivals</h2></div>
     {l.length ? <ul>{l.map(x => <One key={x.id} x={x} edit={() => setForm({ x })} />)}</ul> : <p className="soft">Diwali, a holiday, a wedding. Give it its own budget, so it does not spoil your normal month.</p>}
     <button className={`${l.length ? 'quiet' : 'main'} gapt`} onClick={() => setForm({})}><Sym n="add" />{l.length ? 'Plan another' : 'Plan one'}</button>
-    {old.length > 0 && <details><summary>Earlier ones ({old.length})</summary><ul className="plain">{old.map(x => { const v = tripView(x); return <li key={x.id}><span>{tripFace(x.t)} {x.t} <span className="soft">{fmt(x.from, { month: 'short', year: 'numeric' })}</span></span><b className={v.left < 0 ? 'hot' : ''}>{money(v.spent)} of {money(x.p)}</b></li> })}</ul></details>}
+    {old.length > 0 && <details><summary>Earlier ones ({old.length})</summary><ul className="plain">{old.map(x => { const v = tripView(x); return <li key={x.id} id={'trip-'+x.id}><span>{tripFace(x.t)} {x.t} <span className="soft">{fmt(x.from, { month: 'short', year: 'numeric' })}</span></span><b className={v.left < 0 ? 'hot' : ''}>{money(v.spent)} of {money(x.p)}</b></li> })}</ul></details>}
     {form && <Sheet {...form} close={() => setForm(null)} />}</section>
 }
 /** On Overview while one is going on, and once when it is over. */

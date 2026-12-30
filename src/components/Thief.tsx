@@ -2,8 +2,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { add, clock, fmt, span, today } from '@/lib/time'
-import { blocks, change, cheer, setUI } from '@/lib/store'
-import { freshSteps, isTask, renameSteps } from '@/lib/tasks'
+import { blocks, change, cheer, say, setUI } from '@/lib/store'
 import { settleLate, stolen, ways, type Late } from '@/lib/thief'
 import type { Pose } from '@/lib/me'
 import { showEdit } from './Editor'
@@ -18,8 +17,9 @@ export function Thief(l: Late) {
   const router = useRouter(), m = l.z - l.a, day = (k: string) => k === add(today(), 1) ? 'Tomorrow' : fmt(k, { weekday: 'long' }), same = w.early != null && own?.a === w.early && own.z - own.a === m
   const close = () => setUI({ thief: null }), feel = (p: Pose) => ({ onPointerEnter: () => setMood(p), onPointerLeave: () => setMood(null), onFocus: () => setMood(p), onBlur: () => setMood(null) })
   const go = (k: string, a: number, z: number, late?: boolean) => {
-    close(); change(() => { if (!own) freshSteps(l.t); else if (own.t !== l.t && isTask(own)) renameSteps(own.t, l.t); settleLate(l, k, a, z) }, `${l.t} is ${k === l.k ? '' : `on ${fmt(k, { weekday: 'long' })}, `}${clock(a)} to ${clock(Math.min(1440, z))}.`)
-    if (late) cheer('Fine. But I am going to bed. Good night. 😴', 'pjsleepy'); else cheer('My sleep is safe. Thank you! 💤', 'pjhappy')
+    let ok = false; change(() => { ok = settleLate(l, k, a, z) }, `${l.t} is ${k === l.k ? '' : `on ${fmt(k, { weekday: 'long' })}, `}${clock(a)} to ${clock(Math.min(1440, z))}.`)
+    if (!ok) { say('That time overlaps a protected activity. Choose another time.'); return }
+    close(); if (late) cheer('Fine. But I am going to bed. Good night. 😴', 'pjsleepy'); else cheer('My sleep is safe. Thank you! 💤', 'pjhappy')
   }
   const out = [w.early != null && { t: same ? `Leave it at ${clock(w.early)}` : `Do it at ${clock(w.early)}`, f: () => go(l.k, w.early!, w.early! + m) }, w.next && { t: `${day(w.next.k)} at ${clock(w.next.a)}`, f: () => go(w.next!.k, w.next!.a, w.next!.a + m) }, w.stop && !(w.early != null && w.next) && { t: `Stop at ${clock(w.stop)}`, f: () => go(l.k, l.a, w.stop!) }].filter(x => !!x)
   // a full evening: look for a place on any day

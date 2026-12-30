@@ -1,7 +1,8 @@
 'use client'
 import { useState } from 'react'
 import { add, clock, date, fmt, nowMin, span, today, uid, type Block } from '@/lib/time'
-import { bed, blocks, change, cheer, day, habitDone, habitDue, habits, holidays, isOff, later, leaves, patchDay, prefs, say, setDay, setLater, setPrefs, setUI, tickHabit, ui, useStore, wake } from '@/lib/store'
+import { bed, blocks, change, cheer, day, habitDone, habitDue, habits, holidays, isOff, later, leaves, patchDay, prefs, say, setDay, setLater, setPrefs, setUI, tickHabit, ui, wake } from '@/lib/store'
+import { useStore } from '@/lib/use-store'
 import { aim, good, JOB, runLate } from '@/lib/engine'
 import { ended, miss, started, tick, useTick } from './hooks'
 import { FACES, poseFor, type Pose } from '@/lib/me'
@@ -45,36 +46,26 @@ import { Goals, PlanReady } from './PlanWeek'
 import { StoryReady } from './Story'
 import { Timeline } from './Timeline'
 import { Sym } from './Sym'
+import { DashboardLayout, DashboardSettings, dashboardHidden, dashboardCollapsed, useSwipe, type DashboardId } from './UX'
 
 export function Today() {
   useStore(); useTick(20e3)
   const k = ui.sel, b = blocks(k), isT = k === today(), now = nowMin(), done = b.filter(x => x.d).length, lost = b.filter(x => x.x).length, d = day(k)
   useDayWeather(k)
   const hol = holidays()[k] ?? (k in leaves() ? 'Your leave' : undefined)
-  const mon = add(k, -((date(k).getDay() + 6) % 7)), go = (sel: string) => setUI({ sel, open: null, ask: ui.ask?.skip ? null : ui.ask })
+  const mon = add(k, -((date(k).getDay() + 6) % 7)), go = (sel: string) => { setReveal(null); setUI({ sel, open: null, ask: ui.ask?.skip ? null : ui.ask }) }
   const cur = isT ? b.find(o => o.a <= now && o.z > now && !o.d && !o.x) : undefined
   const prints = !!prefs().prints
   const railKey = prints ? JSON.stringify([k, bed(k), ...b.map(o => [o.id, o.a, o.z])]) : null
   const upcoming = b.filter(o => !o.d && !o.x && (!isT || o.a > now)).slice(0, 3)
-  return <>
-    <div className="w living">
-      <header className="head">
-        <div><h1>{fmt(k, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
-          {hol && <p>{hol}</p>}</div>
-        <div className="row">
-          {!isT && <button className="quiet" onClick={() => go(today())}>Today</button>}
-          <button className="quiet" onClick={() => setPrefs({ prints: !prints })}>{prints ? 'Show town' : 'Show cards'}</button>
-        </div>
-      </header>
-      <div id="week" role="group" aria-label="Choose a day"><button aria-label="Week before" onClick={() => go(add(k, -7))}><Sym n="prev" /></button>
-        {Array.from({ length: 7 }, (_, i) => { const x = add(mon, i), q = blocks(x), n = q.filter(o => o.d).length
-          return <button key={x} className={x === today() ? 't' : ''} aria-pressed={x === k} aria-label={`${fmt(x, { weekday: 'long', day: 'numeric', month: 'long' })}, ${n} of ${q.length} done${x in holidays() ? ', holiday' : ''}`} onClick={() => go(x)}>
-            {fmt(x, { weekday: 'short' })}<b className={isOff(x) ? 'offday' : ''}>{date(x).getDate()}</b><u><i style={{ width: `${q.length ? n / q.length * 100 : 0}%` }} /></u></button> })}
-        <button aria-label="Week after" onClick={() => go(add(k, 7))}><Sym n="next" /></button></div>
-      {prints ? <section className="sheet flat"><Headline k={k} b={b} now={now} />
+  const swipe = useSwipe(n => go(add(k, n * 7)))
+  const [reveal, setReveal] = useState<string | null>(null)
+  const revealSchedule = () => { setReveal(k); requestAnimationFrame(() => document.getElementById('full-day')?.scrollIntoView({ block: 'start' })) }
+  const sections: Record<DashboardId, React.ReactNode> = {
+    scene: prints ? <section className="sheet flat"><Headline k={k} b={b} now={now} />
       {b.length > 0 && <DayRail key={railKey} b={b} wake={wake(k)} night={bed(k)} now={isT ? now : -1} started={o => started(k, o)} onOpen={o => setUI({ open: o.id })} onDone={o => tick(k, o.id, true)} onMiss={o => miss(k, o, true)} />}
-      </section> : <Town key={`town-${k}`} k={k} b={b} now={now} />}
-      <div className="overview">
+      </section> : <Town key={`town-${k}`} k={k} b={b} now={now} />,
+    overview: <div className="overview">
         <section className="panel pulse">
           <div className="head">
             <div><small>{isT ? 'Right now' : 'Day summary'}</small>
@@ -89,33 +80,89 @@ export function Today() {
           </div>}
         </section>
         <section className="panel stops">
-          <div className="head"><h2>{isT ? 'Up next' : 'Schedule'}</h2><a href="#full-day">See all</a></div>
+          <div className="head"><h2>{isT ? 'Up next' : 'Schedule'}</h2><button className="quiet" onClick={revealSchedule}>See all</button></div>
           {upcoming.map(o => <button key={o.id} onClick={() => setUI({ open: o.id })}>
             <span>{clock(o.a)}</span><b>{emoji(o.t)} {o.t}</b><span>{span(o.z - o.a)}</span>
           </button>)}
           {!upcoming.length && <p className="soft gapt">Bedtime · {clock(bed(k))}</p>}
         </section>
-      </div>
-      <div className="head companion">
+      </div>,
+    companion: <div className="head companion">
         <Buddy key={`buddy-${k}`} id="say" p={pose(k, b, now)} say={message(k, b, now)} />
-        <div className="row"><span>💧 {litres(d)} L</span><span>✓ {done}/{b.length}</span><span>★ {points()} pts</span><SafeChip /><CatChip /></div>
-      </div>
-      {isT && <Brief k={k} />}{isT && <BadgeNews />}{isT && <div className="newsrow"><PlanReady /><ComicReady /><StoryReady /><WorkWarn /><WeekReady /><MonthReady /></div>}<div className="newsrow">{isT && <SleepAsk k={k} />}{isT && <LeftAsk />}{isT && <Tidy />}{isT && <PayAsk />}{isT && <RainAsk />}{isT && <ShelfAsk />}{isT && <LetterAsk />}{isT && <WaterAsk />}{toTidy() !== k && <CheckIn k={k} b={b} />}{isT && <HonestAsk k={k} />}</div>{isT && <BillReminder />}{isT && <BuyReminder />}{isT && <HonestTip />}
-      <Dump /><RepeatAsk /><Suggest />{isT && <Quick key={`quick-${k}`} b={b} />}<Kinds key={`kinds-${k}`} k={k} />
-      <div id="full-day" className="cols">
-        <section className="panel"><div className="head"><h2 className="with"><Ring n={b.length ? done / b.length : 0} />{b.length ? `${done} of ${b.length} done${lost ? `, ${lost} missed` : ''}` : 'Nothing planned'}</h2><span className="soft small">Drag to move, tap to edit</span></div><Timeline key={k} b={b} wake={wake(k)} night={bed(k)} now={isT ? now : -1} onOpen={o => setUI({ open: o.id })} onTick={(o, on) => tick(k, o.id, on)} onMiss={(o, on) => miss(k, o, on)} started={o => started(k, o)} ended={o => ended(k, o)} aim={(o, a, z) => aim(k, o.id, a, z)} onMove={(o, a, z) => {
+        <div className="row"><span>💧 {litres(d)} L</span><span>✓ {done}/{b.length}</span><span>★ {points()} pts</span>{!prefs().privateMoney && <SafeChip />}<CatChip /></div>
+      </div>,
+    planning: <><Dump />{isT && <Quick key={`quick-${k}`} b={b} />}<Kinds key={`kinds-${k}`} k={k} /></>,
+    schedule: <section id="full-day" className="panel"><div className="head"><h2 className="with"><Ring n={b.length ? done / b.length : 0} />{b.length ? `${done} of ${b.length} done${lost ? `, ${lost} missed` : ''}` : 'Nothing planned'}</h2><span className="soft small">Drag to move, tap to edit</span></div><Timeline key={k} b={b} wake={wake(k)} night={bed(k)} now={isT ? now : -1} onOpen={o => setUI({ open: o.id })} onTick={(o, on) => tick(k, o.id, on)} onMiss={(o, on) => miss(k, o, on)} started={o => started(k, o)} ended={o => ended(k, o)} aim={(o, a, z) => aim(k, o.id, a, z)} onMove={(o, a, z) => {
           const to = aim(k, o.id, a, z)
           if (to) change(() => setDay(k, to.b), `${o.t} is now ${clock(to.a)} to ${clock(to.z)}.`)
           else if (z > bed(k) && k >= today()) setUI({ thief: { k, id: o.id, t: o.t, a, z } })
           else say(z > bed(k) ? 'That would cut into your 8 hours of sleep.' : 'Something fixed is in the way there. Try a free spot.')
-        }} /></section>
-        <aside>
+        }} /></section>,
+    tracking: <aside>
           {isT && <Moments key={`moments-${k}`} k={k} b={b} now={now} />}
           <Waiting />{isT && <Goals />}{isT && <BossCard />}{isT && <Water key={`water-${k}`} k={k} />}<HabitsToday k={k} />{isT && <QuitToday />}{isT && <LetterCard />}
         </aside>
-      </div>
+  }
+  return <>
+    <div className="w living">
+      <header className="head">
+        <div><h1>{fmt(k, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
+          {hol && <p>{hol}</p>}</div>
+        <div className="row">
+          {!isT && <button className="quiet" onClick={() => go(today())}>Today</button>}
+          <button className="quiet" onClick={() => setPrefs({ prints: !prints })}>{prints ? 'Show town' : 'Show cards'}</button>
+        </div>
+      </header>
+      <div id="week" {...swipe} role="group" aria-label="Choose a day" onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const next = add(k, e.key === 'ArrowLeft' ? -1 : 1); go(next); requestAnimationFrame(() => document.querySelector<HTMLElement>('#week [aria-pressed=true]')?.focus()) } }}><button aria-label="Week before" onClick={() => go(add(k, -7))}><Sym n="prev" /></button>
+        {Array.from({ length: 7 }, (_, i) => { const x = add(mon, i), q = blocks(x), n = q.filter(o => o.d).length
+          return <button key={x} className={x === today() ? 't' : ''} aria-pressed={x === k} aria-label={`${fmt(x, { weekday: 'long', day: 'numeric', month: 'long' })}, ${n} of ${q.length} done${x in holidays() ? ', holiday' : ''}`} onClick={() => go(x)}>
+            {fmt(x, { weekday: 'short' })}<b className={isOff(x) ? 'offday' : ''}>{date(x).getDate()}</b><u><i style={{ width: `${q.length ? n / q.length * 100 : 0}%` }} /></u></button> })}
+        <button aria-label="Week after" onClick={() => go(add(k, 7))}><Sym n="next" /></button></div>
+      <DashboardSettings />
+      {!isT && toTidy() !== k && <CheckIn k={k} b={b} />}
+      {(d.note || d.memory || d.big) && <section id="day-notes" className="panel"><h2>Day notes</h2>{d.big && <p><b>Priority:</b> {d.big}</p>}{d.note && <p>{d.note}</p>}{d.memory && <p>{d.memory}</p>}</section>}
+      {!!d.did?.length && <section id="day-done" className="panel"><h2>Completed without a time</h2><ul className="plain">{d.did.map(o => <li key={o.id} id={'did-'+k+'-'+o.id}><span>{o.t}</span><span className="soft">{span(o.m)}</span></li>)}</ul></section>}
+      <RepeatAsk /><Suggest />
+      {reveal === k && (dashboardHidden('schedule') || dashboardCollapsed('schedule')) && <p className="row soft schedule-preview">Showing the schedule temporarily. <button className="quiet" onClick={() => setReveal(null)}>Restore layout</button></p>}
+      <DashboardLayout sections={sections} revealed={reveal === k && (dashboardHidden('schedule') || dashboardCollapsed('schedule')) ? 'schedule' : undefined} />
     </div>
     {ui.open && b.some(x => x.id === ui.open) && <Editor key={k + "/" + ui.open} k={k} o={b.find(x => x.id === ui.open)!} />}
+  </>
+}
+
+/** Current-day prompts are shared by every page through the notification center. */
+const noticeNames: Record<string, string> = {
+  brief: 'Daily briefing', badges: 'Badges', plan: 'Planning', comic: 'Comic', story: 'Story', work: 'Work reminder', week: 'Weekly review', month: 'Monthly review',
+  sleep: 'Sleep check-in', left: 'Unfinished tasks', tidy: 'Day review', pay: 'Payment reminder', rain: 'Rain reminder', shelf: 'Savings', letter: 'Letter', water: 'Water reminder',
+  check: 'Task check-in', break: 'Work break', honest: 'Reflection', bill: 'Bill reminder', buy: 'Shopping reminder', tip: 'Daily tip'
+}
+const noticeType = (id: string) => id.split(':')[0]
+const noticeAllowed = (id: string) => !prefs().privateMoney || !['month','pay','shelf','water','bill','buy'].includes(noticeType(id))
+export function deferredNotices() {
+  return Object.entries(prefs().noticeMuted ?? {}).filter(([id, until]) => noticeAllowed(id) && until > Date.now()).sort((a, b) => a[1] - b[1])
+}
+export function TodayNotices({ tab = 'active' }: { tab?: 'active' | 'deferred' }) {
+  useStore(); useTick(20e3)
+  const k = today(), b = blocks(k), now = Date.now(), muted = prefs().noticeMuted ?? {}, deferred = deferredNotices()
+  const breakN = breakNumber(b, nowMin()), breakId = 'break:'+k+':'+breakN
+  const checkBlocks = b.filter(o => !(muted['check:'+k+':'+o.id] > now)), check = checkBlocks.filter(o => !o.d && !o.x && ended(k, o)).at(-1)
+  const items: [string, React.ReactNode][] = [
+    ['brief', <Brief k={k} />], ['badges', <BadgeNews />], ['plan', <PlanReady />], ['comic', <ComicReady />], ['story', <StoryReady />], ['work', <WorkWarn />], ['week', <WeekReady />], ['month', <MonthReady />],
+    [breakId, <BreakNotice k={k} n={breakN} />], ['sleep', <SleepAsk k={k} />], ['left', <LeftAsk />], ['tidy', <Tidy />], ['pay', <PayAsk />], ['rain', <RainAsk />], ['shelf', <ShelfAsk />], ['letter', <LetterAsk />], ['water', <WaterAsk />],
+    [check ? 'check:'+k+':'+check.id : 'check', toTidy() !== k && <CheckIn k={k} b={checkBlocks} />], ['honest', <HonestAsk k={k} />], ['bill', <BillReminder />], ['buy', <BuyReminder />], ['tip', <HonestTip />]
+  ]
+  const snooze = (id: string, until: number) => setPrefs({ noticeMuted: { ...Object.fromEntries(Object.entries(prefs().noticeMuted ?? {}).filter(([, t]) => t > Date.now())), [id]: until } })
+  const restore = (ids: string[]) => setPrefs({ noticeMuted: Object.fromEntries(Object.entries(prefs().noticeMuted ?? {}).filter(([id, until]) => until > Date.now() && !ids.includes(id))) })
+  return <>
+    <div className="notice-list" hidden={tab !== 'active'}>
+      {items.filter(([id]) => !(muted[id] > now || muted[noticeType(id)] > now) && noticeAllowed(id)).map(([id, content]) => <div key={id} className="notice-item"><div className="notice-content">{content}</div><div className="row notice-actions" role="group" aria-label={'Manage '+(noticeNames[noticeType(id)] ?? 'notice')}><span className="soft small">Snooze:</span><button className="quiet" onClick={() => snooze(id, Date.now() + 900000)}>15 min</button><button className="quiet" onClick={() => snooze(id, Date.now() + 3600000)}>1 hour</button><button className="quiet" onClick={() => snooze(id, +date(add(k, 1)))}>Dismiss today</button></div></div>)}
+      <p className="notice-empty soft">You’re all caught up.</p>
+    </div>
+    {tab === 'deferred' && <div className="stack gapt">
+      {!deferred.length ? <p className="soft">No snoozed or dismissed notices.</p> : <><p className="soft">These notices can return at the listed time if they are still relevant.</p>
+        <ul className="plain deferred-notices">{deferred.map(([id, until]) => <li key={id}><div><b>{noticeNames[noticeType(id)] ?? 'Reminder'}{noticeType(id) === 'check' && id.startsWith('check:'+k+':') && b.find(o => o.id === id.slice(('check:'+k+':').length)) ? ': '+b.find(o => o.id === id.slice(('check:'+k+':').length))!.t : ''}</b><p className="soft small">Returns {new Date(until).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</p></div><button className="quiet" onClick={() => restore([id])}>Restore</button></li>)}</ul>
+        <button className="quiet" onClick={() => restore(deferred.map(([id]) => id))}>Restore all</button></>}
+    </div>}
   </>
 }
 
@@ -169,7 +216,7 @@ function Late() {
   const [open, setOpen] = useState(false), k = today()
   const go = (by: number) => {
     setOpen(false); const lim = Math.min(1440, bed(k)), r = runLate(blocks(k), nowMin(), by, lim), mine = r.dropped.filter(x => x.n || isRep(x.id))
-    change(() => { setDay(k, r.b); if (mine.length) setLater([...later(), ...mine.map(x => ({ id: uid(), t: x.t, m: x.z - x.a }))]) },
+    change(() => { setDay(k, r.b); if (mine.length) setLater([...later(), ...mine.map(x => ({ id: uid(), taskId: x.taskId ?? (x.n ? x.id : `${k}:${x.id}`), t: x.t, m: x.z - x.a }))]) },
       `Day moved by ${span(by)}.${r.shorter.length ? ` ${r.shorter.join(', ')} got shorter.` : ''}${r.dropped.length ? ` No room today for ${r.dropped.map(x => x.t).join(', ')}.` : ''}`)
     cheer('It happens. The day is rearranged and your sleep is untouched. 👌')
   }
@@ -201,19 +248,28 @@ function HabitsToday({ k }: { k: string }) {
 }
 const BOTTLE = 'M30 19h20v10c0 8 18 12 18 28v82a11 11 0 0 1-11 11H23a11 11 0 0 1-11-11V57c0-16 18-20 18-28z'
 const BREAKS = [['Water break', 'A few sips and back to it.'], ['Stretch time', 'Stand up, roll your shoulders, touch the ceiling.'], ['Rest your eyes', 'Look at something far away for 20 seconds.'], ['Short walk', 'Two minutes on your feet clears the head.']]
+function breakNumber(b: Block[], now: number) {
+  const jobs = b.filter(x => JOB.test(x.t)), nudge = prefs().nudge
+  return nudge && jobs.some(x => x.a <= now && x.z > now) ? Math.floor((now - jobs[0].a) / nudge) : 0
+}
+function BreakNotice({ k, n }: { k: string; n: number }) {
+  const id = `${k}-${n}`, key = 'break:'+k+':'+n
+  if (!n || ui.ack === id || (prefs().noticeMuted?.[key] ?? 0) > Date.now()) return null
+  return <section className="card"><h2 className="with"><Sym n="bell" size={24} />{BREAKS[n % 4][0]}</h2><p>{BREAKS[n % 4][1]}</p><div className="row gapt"><button className="main" onClick={() => { setUI({ ack: id }); if (n % 4 === 0) { const l = litres(day(k)); patchDay(k, { litres: Math.max(l, Math.min(prefs().bottles ?? 5, l + .25)) }) } cheer('Good. Short breaks keep you sharp. ⚡') }}><Sym n="done" />Did it</button><button className="quiet" onClick={() => setUI({ ack: id })}>Skip</button></div></section>
+}
 function Moments({ k, b, now }: { k: string; b: Block[]; now: number }) {
-  const d = day(k), [big, setBig] = useState(''), night = bed(k), jobs = b.filter(x => JOB.test(x.t)), cur = jobs.find(x => x.a <= now && x.z > now), p = prefs()
-  const n = cur && p.nudge ? Math.floor((now - jobs[0].a) / p.nudge) : 0, id = `${k}-${n}`, left = b.filter(x => x.n && !x.d && x.z <= now)
+  const d = day(k), [big, setBig] = useState(''), night = bed(k), p = prefs()
+  const n = breakNumber(b, now), left = b.filter(x => x.n && !x.d && x.z <= now)
   return <>
     {d.big ? <section className="card"><label className="check"><input type="checkbox" checked={!!d.bigD} onChange={e => { patchDay(k, { bigD: e.target.checked }); if (e.target.checked) cheer('Your main thing is done. Everything else is a bonus. 🏆', 'trophy') }} /><span><span className="soft">Most important today</span><b>{d.big}</b></span></label></section>
       : !d.seen && now < night - 120 && <section className="card"><form onSubmit={e => { e.preventDefault(); if (big.trim()) { patchDay(k, { big: big.trim() }); cheer('Good choice. Give it your best hour. 🎯') } }}>
         <h2 className="with"><Sym n="target" size={24} /><label htmlFor="big">What matters most today?</label></h2><input id="big" value={big} maxLength={80} onChange={e => setBig(e.target.value)} placeholder="If only this gets done, today was good" />
         <div className="row gapt"><button className="main"><Sym n="target" />Set it</button><button type="button" className="quiet" onClick={() => patchDay(k, { seen: true })}>Not today</button></div></form></section>}
-    {n > 0 && ui.ack !== id && <section className="card"><h2 className="with"><Sym n="bell" size={24} />{BREAKS[n % 4][0]}</h2><p>{BREAKS[n % 4][1]}</p><div className="row gapt"><button className="main" onClick={() => { setUI({ ack: id }); if (n % 4 === 0) patchDay(k, { litres: Math.max(litres(d), Math.min(prefs().bottles ?? 5, litres(d) + .25)) }); cheer('Good. Short breaks keep you sharp. ⚡') }}><Sym n="done" />Did it</button><button className="quiet" onClick={() => setUI({ ack: id })}>Skip</button></div></section>}
+    <BreakNotice k={k} n={n} />
     {now >= night - 120 && now < night && <section className="card"><h2 className="with"><Sym n="mood" size={24} />How was today?</h2>
       <div className="moods" role="group" aria-label="How was today?">{FACES.map(([f, m], i) => <button key={m} aria-pressed={d.mood === i + 1} onClick={() => { patchDay(k, { mood: i + 1 }); cheer(i ? 'Noted. Rest well. 🌙' : 'Tough days pass. Tomorrow is a clean start. 💛', i ? f : 'love') }}><Me p={f} />{m}</button>)}</div>
       <label className="gapt" style={{ display: 'block' }}>One good thing from today<input id="note" maxLength={140} value={d.note ?? ''} onChange={e => patchDay(k, { note: e.target.value })} /></label>
-      {left.length > 0 && <button className="quiet gapt" onClick={() => change(() => { setDay(k, blocks(k).filter(x => !left.some(l => l.id === x.id))); setLater([...later(), ...left.map(x => ({ id: uid(), t: x.t, m: x.z - x.a }))]) }, 'Moved to your waiting list.')}>Save {left.length} unfinished for another day</button>}</section>}
-    {now >= night - 120 && now < night && <EveningSpend k={k} />}
+      {left.length > 0 && <button className="quiet gapt" onClick={() => change(() => { setDay(k, blocks(k).filter(x => !left.some(l => l.id === x.id))); setLater([...later(), ...left.map(x => ({ id: uid(), taskId: x.taskId ?? (x.n ? x.id : `${k}:${x.id}`), t: x.t, m: x.z - x.a }))]) }, 'Moved to your waiting list.')}>Save {left.length} unfinished for another day</button>}</section>}
+    {!p.privateMoney && now >= night - 120 && now < night && <EveningSpend k={k} />}
   </>
 }

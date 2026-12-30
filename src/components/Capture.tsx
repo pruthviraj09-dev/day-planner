@@ -65,13 +65,12 @@ export function Capture({ view, close }: { view: string; close: () => void }) {
       {task.start != null && !options.some(x => x.k === (task.k ?? view) && x.a === task.start) && (late ? <button className="main" onClick={() => { close(); setUI({ thief: late }) }}>{clock(late.a)} is past your bedtime. See what it costs</button> : <p>That time is unavailable.</p>)}
       <div className="picks">{options.map(option =>
         <button key={option.k + option.a + option.why} onClick={() => {
-          scheduleOption(option, { task, text: once ? task.t : title })
-          close()
+          if (scheduleOption(option, { task, text: once ? task.t : title })) close()
         }}><b>{dayName(option.k)} · {clock(option.a)} – {clock(option.a + task.m)}</b>
           <span className="soft">{option.why}</span></button>)}</div>
       {!options.length && <p>No open time found.</p>}
       <button className="quiet" onClick={() => {
-        change(() => setLater([...later(), { id: uid(), text: once ? task.t : title, t: task.t, m: task.m }]), 'Saved for later.')
+        change(() => setLater([...later(), { id: uid(), text: once ? task.t : title, t: task.t, m: task.m, timing: task }]), 'Saved for later.')
         close()
       }}>Keep for later</button>
     </>}

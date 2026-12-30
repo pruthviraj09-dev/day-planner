@@ -1,6 +1,6 @@
 import { add, nowMin, SLEEP, sort, today, uid, type Block, type Task } from './time'
 import { bed, blocks, setDay, wake } from './store'
-import { carve, shove } from './engine'
+import { carve, protectedBlock, shove } from './engine'
 
 /** Something that wants a place after bedtime. `id` when it is in the day already. */
 export type Late = { k: string; t: string; a: number; z: number; id?: string; /** what else changes with it */ i?: string }
@@ -24,11 +24,13 @@ export function ways(l: Late) {
 }
 /** Puts it there. What is in the way moves along, or gives up the time when it cannot. Nothing goes past midnight. */
 export function settleLate(l: Late, k: string, a: number, z: number) {
-  const own = l.id ? blocks(l.k).find(b => b.id === l.id) : null, end = Math.min(1440, z), rest = blocks(k).filter(b => b.id !== l.id)
-  const me: Block = own ? { ...own, t: l.t, a, z: end, ...(l.i !== undefined ? { i: l.i || undefined } : {}) } : { id: uid(), t: l.t, a, z: end, n: 1 }
+  const own = l.id ? blocks(l.k).find(b => b.id === l.id) : null, end = Math.min(1440, z), rest = blocks(k).filter(b => k !== l.k || b.id !== l.id)
+  const me: Block = own ? { ...own, taskId: own.taskId ?? (own.n ? own.id : `${l.k}:${own.id}`), t: l.t, a, z: end, ...(l.i !== undefined ? { i: l.i || undefined } : {}) } : { id: uid(), t: l.t, a, z: end, n: 1 }
+  if (a < 0 || end <= a) return false
+  const hit = rest.filter(o => o.a < end && o.z > a), moved = hit.length ? shove(rest, a, end - a, 1440)?.b : rest
+  if (!moved && hit.some(protectedBlock)) return false
   if (own && k !== l.k) setDay(l.k, blocks(l.k).filter(b => b.id !== l.id))
-  const free = !rest.some(o => o.a < end && o.z > a)
-  setDay(k, sort([...(free ? rest : shove(rest, a, end - a, 1440)?.b ?? carve(rest, a, end)), me]))
+  setDay(k, sort([...(moved ?? carve(rest, a, end)), me])); return true
 }
 /** A typed time that runs into the night, ready for the bedtime thief. Null when it ends in time, is over already, or has no time. */
 export function tooLate(t: Task, view = today()): Late | null {

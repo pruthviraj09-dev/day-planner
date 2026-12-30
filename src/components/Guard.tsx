@@ -18,7 +18,7 @@ export async function allowTell() { let ok = false; try { ok = await Notificatio
 function tell(q: Nudge | Praise) { if (!prefs().tell || !document.hidden) return; try { const n = new Notification(q.title, { body: q.line, icon: `/me/${q.pose}.webp`, tag: 'guard' }); n.onclick = () => { focus(); n.close() } } catch { /* some phones do not allow it */ } }
 
 /** Cute at first, strict if you ignore it: checks that you are doing what you planned. */
-export function Guard() {
+export function Guard({ inline = false, visible = true }: { inline?: boolean; visible?: boolean }) {
   const [since, setSince] = useState<{ id: string; at: number } | null>(null), q = ui.focus || ui.instead || ui.open ? null : nudge(since)
   const id = q?.id, level = q?.level
   useEffect(() => { if (id && since?.id !== id) setSince({ id, at: nowMin() }); if (!id && since && !ui.focus && !ui.instead && !ui.open) setSince(null) }, [id, since])
@@ -26,11 +26,11 @@ export function Guard() {
   // praise stays for a moment and leaves by itself
   const [yay, setYay] = useState<Praise | null>(null), p = q || ui.focus || ui.instead || ui.open ? null : praise(), pk = p?.key
   useEffect(() => { if (p) { setYay(p); praised(p.key); tell(p) } }, [pk]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!yay) return; const t = setTimeout(() => setYay(null), 15e3); return () => clearTimeout(t) }, [yay])
+  useEffect(() => { if (!yay || !visible) return; const t = setTimeout(() => setYay(null), 15e3); return () => clearTimeout(t) }, [yay, visible])
   // the strict one takes over the screen, but never while you are typing
   const typing = typeof document !== 'undefined' && !!document.activeElement?.matches('input:not([type=checkbox]),textarea,select')
   if (!q) return yay && <section className="guard yay" role="status"><Me p={yay.pose} /><div><h2>{yay.title}</h2><p>{yay.line}</p><div className="row"><button className="main" onClick={() => setYay(null)}>Thanks, going on!</button></div></div></section>
-  return <Card key={q.id + (q.level === 3 && !typing)} q={q} big={q.level === 3 && !typing} />
+  return <Card key={q.id + (q.level === 3 && !typing)} q={q} big={!inline && q.level === 3 && !typing} />
 }
 function Card({ q, big }: { q: Nudge; big: boolean }) {
   const ref = useRef<HTMLDialogElement>(null), [why, setWhy] = useState(false), router = useRouter(), path = usePathname(), o = q.o

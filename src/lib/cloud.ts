@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { docs, link, onChange, plan, poke, setLink, wipe } from './store'
+import { docs, link, onChange, plan, poke, setLink, storageReadProblem, wipe } from './store'
 import { upcoming } from './ring'
 import { applyActs, type Act } from './acts'
 import { look, push, turnOff, turnOn } from './push'
@@ -11,7 +11,7 @@ export const online = !!URL && !!KEY
 
 export const cloud = {
   /** signed in as */ email: null as string | null, /** the first look at the account is over, or there is nothing to wait for */ ready: !online || !link(),
-  state: 'ok' as 'ok' | 'busy' | 'offline' | 'error', error: '', at: 0,
+  state: 'ok' as 'ok' | 'busy' | 'offline' | 'error', error: '', at: 0, reminderError: '', reminderUntil: '',
   /** both this browser and the account have a planner */ choose: null as string | null, /** came here from a "forgot password" email */ recover: false, /** the sign-in window */ open: false,
 }
 export const setCloud = (p: Partial<typeof cloud>) => { Object.assign(cloud, p); poke() }
@@ -55,7 +55,7 @@ async function run(f: () => Promise<void>) {
 let going: Promise<void> | null = null, again = false
 /** Fetches and saves. Calls that come in meanwhile lead to one more round. */
 export function sync(): Promise<void> {
-  if (!user || link()?.user !== user) return Promise.resolve()
+  if (storageReadProblem() || !user || link()?.user !== user) return Promise.resolve()
   if (going) { again = true; return going }
   return going = run(() => round(remote)).then(hearPhone).then(tellPhone).finally(() => { going = null; if (again) { again = false; void sync() } })
 }
@@ -64,26 +64,28 @@ let told = '', toldAt = 0, asked = 0, deaf = false
 /** What was tapped on the lock screen since the last time. */
 async function hearPhone() {
   if (deaf || cloud.state !== 'ok' || !user || !plan() || cloud.choose || Date.now() - asked < 20e3) return
-  asked = Date.now()
-  try { const l = (await rpc('reminder_acts') ?? []) as Act[]; if (l.length) { applyActs(l); await rpc('reminder_acts_done', { ids: l.map(x => x.id) }) } }
+  asked = Date.now(); const account = user
+  try { const l = (await rpc('reminder_acts') ?? []) as Act[]; if (l.length && user === account && link()?.user === account) { applyActs(l); await alone(() => round(remote)); if (user === account && link()?.user === account && !unsaved()) await rpc('reminder_acts_done', { ids: l.map(x => x.id) }) } }
   catch (e: any) { deaf = e?.code === 'PGRST202' } // the database does not have the buttons yet
 }
 /** Keeps the list of coming reminders in the account up to date, once some device wants them. */
 async function tellPhone() {
-  if (cloud.state !== 'ok' || !user || !plan()) return
+  if (cloud.state !== 'ok' || !user || link()?.user !== user || cloud.choose || !plan()) return
+  const account = user
   try {
-    if (push.state === 'wait') await look(rpc)
+    if (push.state === 'wait' || Date.now() - toldAt > 6 * 3600e3) await look(rpc)
     if (push.state === 'unset') return
     const list = upcoming(), s = JSON.stringify(list); if (s === told && Date.now() - toldAt < 6 * 3600e3) return
-    await rpc('save_reminders', { list }); told = s; toldAt = Date.now()
-  } catch { /* the reminders are extra: saving the planner goes on without them */ }
+    if (user !== account || link()?.user !== account) return
+    await rpc('save_reminder_zone', { zone: Intl.DateTimeFormat().resolvedOptions().timeZone }); if (user !== account || link()?.user !== account) return; await rpc('save_reminders', { list }); told = s; toldAt = Date.now(); setCloud({ reminderError: '', reminderUntil: list.at(-1)?.at ?? '' })
+  } catch (e) { setCloud({ reminderError: explain(e) }) }
 }
 export async function remindHere(on: boolean) { if (on) { await turnOn(rpc); told = ''; await tellPhone() } else await turnOff(rpc) }
 export const testReminder = () => rpc('test_reminder')
 /** Someone is signed in: carry on, or decide what to do with what this browser already has. */
 async function enter(id: string, email: string) {
   if (user === id && cloud.email === email) return
-  user = id; setCloud({ email, open: false })
+  user = id; told = ''; toldAt = 0; asked = 0; deaf = false; setCloud({ email, open: false, reminderError: '', reminderUntil: '' })
   if (link()?.user === id) return sync()
   await run(async () => {
     const theirs = (await remote.pull(0)).length > 0, here = !!plan()
@@ -96,7 +98,7 @@ export async function choose(keep: boolean) { const id = cloud.choose; if (!id) 
 let begun = false
 /** Called once, when the planner opens. */
 export function start() {
-  if (begun || !online) return; begun = true
+  if (begun || !online || storageReadProblem()) return; begun = true
   setTimeout(() => cloud.ready || setCloud({ ready: true }), 5000) // a slow connection must not hold up the planner
   onChange(() => { clearTimeout(soon); soon = window.setTimeout(sync, 1500) })
   addEventListener('online', () => void sync()); document.addEventListener('visibilitychange', () => void sync()) // also when leaving, so nothing waits
@@ -117,7 +119,7 @@ export async function forgot(email: string) { const { error } = await (await cli
 export async function newPassword(password: string) { const { error } = await (await client()).auth.updateUser({ password }); if (error) throw error; setCloud({ recover: false }) }
 /** Signs out and takes the planner off this device. False if something could not be saved to the account first. */
 export async function signOut(anyway = false) {
-  if (!anyway) { await going; await sync(); if (link()?.user === user && unsaved()) return false }
+  if (!anyway) { if (storageReadProblem()) return false; await going; await sync(); if (link()?.user === user && unsaved()) return false }
   await turnOff(rpc).catch(() => {}); told = ''
   user = null; clearTimeout(soon)
   await (await client()).auth.signOut({ scope: 'local' }).catch(() => {}); wipe(); setCloud({ email: null, choose: null, state: 'ok', error: '' }); return true

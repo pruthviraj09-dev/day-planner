@@ -44,6 +44,15 @@ A Next.js planner for a 9-hours-a-day, 5-days-a-week job. Data is saved in the b
 - `src/lib/ring.ts` decides what the phone reminds you of, `src/lib/push.ts` connects a device, and `src/app/api/remind` sends it.
 - `src/lib/sync.ts` and `src/lib/merge.ts` keep devices the same; `src/lib/cloud.ts` talks to Supabase; `src/lib/backup.ts` saves everything to a file.
 
+## Personalize and navigate
+
+- **Customize Today** to show, hide, collapse or reorder its sections independently, including the schedule and daily tracking. “See all” can reveal a hidden schedule without changing the saved layout.
+- **Settings → Appearance and privacy** controls theme with previews (system, light, dark, AMOLED), display density, reduced motion and hiding financial amounts. Privacy mode is a screen-display preference, not encryption.
+- **Search** (Cmd/Ctrl+K) searches local planner records and pages with category filters; use the arrow keys and Enter to open a result. Search includes saved days and the next 60 days, including holidays and repeating tasks.
+- **Notifications** groups daily prompts and check-ins, with an active count, 15-minute and one-hour snoozes, dismissal until the next day, and individual or bulk restoration in the Snoozed view. The sync indicator links to your account settings.
+- On touch screens, swipe the Today week strip or Calendar header to move between dates. On the waiting task list, swipe right to complete or left to open details; completing a task can be undone.
+
+
 ## Put it online (Supabase and Vercel)
 
 1. **Supabase:** make a project. Open SQL Editor, paste all of `supabase/migrations/20261229000000_planner.sql` and run it.
@@ -56,13 +65,13 @@ A Next.js planner for a 9-hours-a-day, 5-days-a-week job. Data is saved in the b
 
 These reach your phone even when the planner is closed. They need the steps above to be done first.
 
-1. **Supabase, SQL Editor:** paste and run `supabase/migrations/20261229000001_reminders.sql`, then `supabase/migrations/20261230000000_reminder_buttons.sql` (the buttons on a reminder; without it reminders still arrive, only without buttons).
+1. **Supabase, SQL Editor:** paste and run `supabase/migrations/20261229000001_reminders.sql`, then `supabase/migrations/20261230000000_reminder_buttons.sql` (the buttons on a reminder), then `supabase/migrations/20261230000001_reminder_reliability.sql` (delivery acknowledgement and retries).
 2. On your computer run `npm install`, then `node tools/keys.mjs https://your-address.vercel.app`. It prints everything for the next two steps. Do not share it.
 3. **Vercel:** add the three values under Environment Variables and redeploy.
 4. **Supabase, SQL Editor:** run the three printed lines. They tell the database your address and the shared secret.
 5. **On each device:** open the planner, sign in, go to Settings > Energy and reminders, tap **Turn on reminders**, then **Send a test**. On an iPhone, add the planner to the home screen first and open it from there.
 
-The database looks every minute for what is due and hands it to your site, which sends it on. Vercel's own scheduler is not used, because its free plan only runs once a day. The next 7 days are planned ahead, so open the planner at least once a week. If a test does not arrive, look in Supabase at `select * from net._http_response order by created desc limit 5;`: 401 means the two secrets differ, 503 means the values are missing in Vercel. Preview deployments that ask for a Vercel login cannot be used as the address.
+The database looks every minute for what is due and hands it to your site, which sends it on. Vercel's own scheduler is not used, because its free plan only runs once a day. The next 30 days are planned ahead, and the database refreshes the queue daily and retries temporary delivery failures. Open the updated planner once after applying the new migration so it can register the account’s timezone. The reminder settings show the latest queue horizon calculated by this browser. If a test does not arrive, look in Supabase at `select * from net._http_response order by created desc limit 5;`: 401 means the two secrets differ, 503 means the values are missing in Vercel. Preview deployments that ask for a Vercel login cannot be used as the address.
 
 ### Good to know
 

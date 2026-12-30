@@ -1,4 +1,5 @@
 'use client'
+import { prefs } from '@/lib/store'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { clock, span, type Block } from '@/lib/time'
 import { Art } from './Art'
@@ -37,7 +38,7 @@ export function DayRail({ b, wake, night, now, started, onOpen, onDone, onMiss }
     clearTimeout(last.current.still); last.current.still = window.setTimeout(() => el.style.setProperty('--lean', '0deg'), 90)
   }
   return <div className="railway">
-    <div className="rhead"><strong>{clock(at)}</strong><div className="row"><button type="button" aria-label="Earlier in the day" onClick={() => ref.current?.scrollBy({ left: -ref.current.clientWidth * .7, behavior: 'smooth' })}><Sym n="prev" /></button><button type="button" aria-label="Later in the day" onClick={() => ref.current?.scrollBy({ left: ref.current.clientWidth * .7, behavior: 'smooth' })}><Sym n="next" /></button></div></div>
+    <div className="rhead"><strong>{clock(at)}</strong><div className="row"><button type="button" aria-label="Earlier in the day" onClick={() => ref.current?.scrollBy({ left: -ref.current.clientWidth * .7, behavior: prefs().reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><Sym n="prev" /></button><button type="button" aria-label="Later in the day" onClick={() => ref.current?.scrollBy({ left: ref.current.clientWidth * .7, behavior: prefs().reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><Sym n="next" /></button></div></div>
     <ol ref={ref} className="prints" onScroll={scrolled}
       onPointerDown={e => { if (e.pointerType === 'mouse' && !e.button) grab.current = { x: e.clientX, left: ref.current!.scrollLeft, on: false } }}
       onPointerMove={e => { const g = grab.current; if (!g) return; if (!e.buttons) { grab.current = null; return } if (Math.abs(e.clientX - g.x) > 6) g.on = true; if (g.on) ref.current!.scrollLeft = g.left - (e.clientX - g.x) }}

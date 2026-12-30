@@ -1,10 +1,12 @@
 'use client'
+import { prefs } from '@/lib/store'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { clock, span, type Block } from '@/lib/time'
 import { cat, CATS } from '@/lib/engine'
 import { ROOM, scale } from '@/lib/scale'
 import { useUnit } from './hooks'
 import { Icon } from './Icon'
+import { dragViewport } from './UX'
 
 const SNAP = 5
 const short = (a: number, z: number) => `${a % 1440 < 720 === z % 1440 < 720 ? clock(a).slice(0, -3) : clock(a)} – ${clock(z)}`
@@ -29,8 +31,8 @@ export function Timeline({ b, wake, night, now = -1, scale: per = 1.3, fresh, on
   const step = useRef(follow); useEffect(() => { step.current = follow })
   const loop = (t: number) => {
     const s = g.current, box = line.current?.getBoundingClientRect(); if (!s?.on || !box) return
-    const top = document.querySelector('nav.top')?.getBoundingClientRect().bottom ?? 0, zone = Math.min(EDGE, (innerHeight - top) / 4), up = top + zone - s.at, low = s.at - (innerHeight - zone), dt = Math.min(50, t - s.t) / 1000; s.t = t
-    const pull = up > 0 && s.at < s.max - 6 && box.top < top + 12 ? -up : low > 0 && s.at > s.min + 6 && box.bottom > innerHeight - 12 ? low : 0
+    const { top, bottom } = dragViewport(), zone = Math.min(EDGE, Math.max(1, (bottom - top) / 4)), up = top + zone - s.at, low = s.at - (bottom - zone), dt = Math.min(50, t - s.t) / 1000; s.t = t
+    const pull = up > 0 && s.at < s.max - 6 && box.top < top + 12 ? -up : low > 0 && s.at > s.min + 6 && box.bottom > bottom - 12 ? low : 0
     if (pull) scrollBy({ top: Math.sign(pull) * Math.ceil(FAST * Math.min(1, Math.abs(pull) / zone) ** 1.6 * dt), behavior: 'instant' })
     step.current(); s.raf = requestAnimationFrame(loop)
   }
@@ -60,7 +62,7 @@ export function Timeline({ b, wake, night, now = -1, scale: per = 1.3, fresh, on
   useLayoutEffect(() => {
     const l = land.current; if (!l || drag) return; land.current = null
     const el = line.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(l.id)}"]`), by = el ? l.top - el.getBoundingClientRect().top : 0
-    if (el && Math.abs(by) > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.3,1)' })
+    if (el && Math.abs(by) > 1 && !prefs().reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.3,1)' })
   })
   const end = useRef(drop); useEffect(() => { end.current = drop })
   useEffect(() => {

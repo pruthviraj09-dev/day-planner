@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { fmt, today } from '@/lib/time'
-import { change, cheer, patchDay, setUI } from '@/lib/store'
+import { change, cheer, patchDay, prefs, setPrefs, setUI } from '@/lib/store'
 import { addBuy, buyReminder, dropBuy, inMonth, lastDay, monthOf, nextMonth, patchBuy, total, type Buy } from '@/lib/buy'
 import { money } from '@/lib/money'
 import { fit } from '@/lib/budget'
@@ -19,6 +19,7 @@ const useFind = () => { const r = useRouter(); return (b: Buy) => { setUI({ sel:
 export function BuyList({ m }: { m: string }) {
   const [t, setT] = useState(''), [p, setP] = useState(''), find = useFind(), cur = monthOf(today()), l = inMonth(m), open = l.filter(b => !b.d), sum = total(open), old = m < cur
   if (old && !l.length) return null
+  if (prefs().privateMoney) return <section className="panel"><h2>Shopping list hidden</h2><button className="quiet gapt" onClick={() => setPrefs({ privateMoney: false })}>Reveal financial information</button></section>
   const top = open.length && !old ? open.reduce((a, b) => (b.p ?? 0) > (a.p ?? 0) ? b : a) : null, big = top?.p && fit(top.p, m, true).level > 1 ? top.id : null
   const add = (e: React.FormEvent) => { e.preventDefault(); if (!t.trim()) return; const n = Math.round(+p); setT(''); setP('')
     if (fit(n, m).level) return setUI({ splurge: { t: t.trim(), p: n, m } })

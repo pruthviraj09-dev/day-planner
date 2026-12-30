@@ -1,4 +1,4 @@
-import { add, clock, date, span, today } from './time'
+import { add, atMinute, clock, date, span, today } from './time'
 import { bed, blocks, day, plan, prefs, setPrefs, wake } from './store'
 import { cat, JOB } from './engine'
 import { briefText } from './brief'
@@ -18,14 +18,14 @@ const FIRST = ['brief', 'tasks', 'bills', 'bed', 'week']
 export const rings = () => { const all = RINGS.map(r => r[0]), { ring, ringKnown = FIRST } = prefs(); return ring ? all.filter(x => ring.includes(x) || !ringKnown.includes(x)) : all }
 export const setRing = (id: string, on: boolean) => { const now = rings(), all = RINGS.map(r => r[0]); setPrefs({ ring: all.filter(x => x === id ? on : now.includes(x)), ringKnown: all }) }
 export const lead = () => prefs().lead ?? 5
-export const AHEAD = 7
+export const AHEAD = 30
 /** What the phone should say in the next days. Worked out here and kept in the account, because the database does not know your plan. */
 export function upcoming(now = Date.now()): Ring[] {
   const p = plan(), on = rings(), out: Ring[] = []; if (!p) return out
   const cares = allSpends().length > 0 || safe().budget > 0
   const cut = (s: string, n: number) => s.length > n ? s.slice(0, n - 1) + '…' : s
   for (let i = 0; i < AHEAD; i++) {
-    const k = add(today(), i), d = date(k), push = (id: string, m: number, title: string, body: string, url = '/') => { const t = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, m); if (+t > now) out.push({ id: `${k}:${id}:${m}`, at: t.toISOString(), title: cut(title, 110), body: cut(body, 300), url }) }
+    const k = add(today(), i), d = date(k), push = (id: string, m: number, title: string, body: string, url = '/') => { const t = atMinute(k, m); if (+t > now) out.push({ id: `${k}:${id}:${m}`, at: t.toISOString(), title: cut(title, 110), body: cut(body, 300), url }) }
     if (on.includes('brief')) push('brief', wake(k), 'Good morning! ☀️', briefText(k))
     if (on.includes('tasks') || on.includes('after')) { let job = false; for (const o of blocks(k)) {
       const work = JOB.test(o.t), skip = o.d || o.x || /^wake/i.test(o.t) || !o.n && ['food', 'travel', 'chill'].includes(cat(o.t)) || work && job; job ||= work // the work day starts once
@@ -47,5 +47,5 @@ export function upcoming(now = Date.now()): Ring[] {
     }
     if (on.includes('week') && d.getDay() === 0 && prefs().planned !== add(k, 1)) push('week', 1020, 'Shall we plan next week?', 'Five minutes, you and me.')
   }
-  return out.sort((a, b) => a.at.localeCompare(b.at)).slice(0, 150)
+  return out.sort((a, b) => a.at.localeCompare(b.at)).slice(0, 4000)
 }

@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { clock, readDay, readTask, span, uid, type Block } from '@/lib/time'
-import { later, say, setLater, setUI, ui, type Routines } from '@/lib/store'
+import { prefs, later, say, setLater, setUI, ui, type Routines } from '@/lib/store'
 import { fit, gap, place, rid, DAY } from '@/lib/routine'
 import { CATS, cat, JOB } from '@/lib/engine'
 import { Art } from './Art'
@@ -27,7 +27,7 @@ export function Routine({ tab }: { tab: Tab }) {
   const r = rows(), b = r[tab], lim = limitOf(r, tab), night = Math.min(lim, 1440 + 180)
   const [past, setPast] = useState<Block[][]>([]), [open, setOpen] = useState<Block | null>(null), [own, setOwn] = useState(''), [fresh, setFresh] = useState<string | null>(null)
   useEffect(() => { setPast([]); setOpen(null) }, [tab])
-  useEffect(() => { if (fresh) document.querySelector(`[data-id="${fresh}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, [fresh])
+  useEffect(() => { if (fresh) document.querySelector(`[data-id="${fresh}"]`)?.scrollIntoView({ block: 'center', behavior: prefs().reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }) }, [fresh])
   const set = (nb: Block[]) => { setPast([...past.slice(-30), b]); setUI({ draft: { ...ui.draft, plan: { ...r, [tab]: nb } } }) }
   const addOne = (t: string, m: number, near: number) => {
     const a = gap(b, m, near, b[0]?.a ?? 420, Math.min(1440, lim))
@@ -63,6 +63,6 @@ function Paste({ onUse }: { onUse: (b: Block[]) => void }) {
     <textarea id="paste" className="gapt" rows={5} aria-label="Your day as text" value={text} onChange={e => setText(e.target.value)} placeholder={'7:00-7:45 Gym\n9am-6pm Work\n1-2 Lunch'} />
     <button type="button" className="main gapt" disabled={!r.b.length} onClick={() => {
       onUse(r.b.map(x => ({ ...x, id: rid() }))); setText('')
-      if (r.loose.length) { setLater([...later(), ...r.loose.map(l => { const t = readTask(l.line); return { id: uid(), text: l.line, t: t.t, m: t.m } })]); say(`${r.loose.length} without a clear time went to your waiting list.`) }
+      if (r.loose.length) { setLater([...later(), ...r.loose.map(l => { const t = readTask(l.line); return { id: uid(), text: l.line, t: t.t, m: t.m, timing: t } })]); say(`${r.loose.length} without a clear time went to your waiting list.`) }
     }}>Use {r.b.length || ''} {r.b.length === 1 ? 'thing' : 'things'}</button></details>
 }

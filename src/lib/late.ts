@@ -41,7 +41,7 @@ export function catchUp(all: Block[], now: number, lim: number): (Laid & { first
 /** Saves it. One-off things without a place go to the waiting list. */
 export function lay(r: Laid, k = today()) {
   const mine = r.dropped.filter(o => o.n || isRep(o.id)); setDay(k, r.b)
-  if (mine.length) setLater([...later(), ...mine.map(o => ({ id: uid(), t: o.t, m: len(o) }))])
+  if (mine.length) setLater([...later(), ...mine.map(o => ({ id: uid(), taskId: o.taskId ?? (o.n ? o.id : `${k}:${o.id}`), t: o.t, m: len(o) }))])
 }
 export type Shift = { k: string; why: 'work' | 'wake'; from: number; at: number }
 /** The offer to move things, while it still helps. */

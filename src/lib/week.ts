@@ -19,9 +19,9 @@ export function bestIn(m: string, t: string, len: number, used: string[] = []): 
   const l = days(m).filter(k => k >= today()).flatMap(k => onDay(task(t, len, k), k, { anytime: true }).filter(o => !o.off && o.kind === 'free').map(o => ({ ...o, score: o.score - used.filter(u => u === k).length * 40 - (day(k).b ?? []).filter(b => b.n).length * 8 })))
   return l.sort((a, b) => b.score - a.score || a.k.localeCompare(b.k))[0] ?? null
 }
-function lay(m: string, t: string, len: number, used: string[]) {
+function lay(m: string, t: string, len: number, used: string[], taskId?: string) {
   const o = bestIn(m, t, len, used); if (!o) return null
-  const had = new Set(blocks(o.k).map(b => b.id)), nb = o.b.find(b => !had.has(b.id) && b.a === o.a && b.t === t)!; setDay(o.k, sort([...o.b])); used.push(o.k); return { k: o.k, o: nb }
+  const had = new Set(blocks(o.k).map(b => b.id)), nb = o.b.find(b => !had.has(b.id) && b.a === o.a && b.t === t)!; setDay(o.k, sort(o.b.map(b => b.id === nb.id && taskId ? { ...b, taskId } : b))); used.push(o.k); return { k: o.k, o: nb }
 }
 export type Left = { id: string; t: string; m: number; late?: Later; at?: { k: string; id: string } }
 /** Missed this week or still waiting for a time. Meals and the commute are simply over. */
@@ -41,7 +41,7 @@ export type Wish = { t: string; m: number }
 export function planWeek(m: string, goals: Wish[], take: Left[], drop: Left[]) {
   const used: string[] = [], got: Goal[] = [], none: string[] = [], gone = new Set([...take, ...drop].map(l => l.late?.id).filter(Boolean)); let wait = later().filter(l => !gone.has(l.id))
   for (const g of goals) { const x = lay(m, g.t, g.m, used); if (x) got.push({ id: x.o.id, t: g.t, m: g.m, b: x.o.id }); else none.push(g.t) }
-  for (const l of take) if (!lay(m, l.t, l.m, used)) { none.push(l.t); wait = [...wait, l.late ?? { id: 'w' + l.id, t: l.t, m: l.m }] }
+  for (const l of take) if (!lay(m, l.t, l.m, used, l.late ? l.late.taskId ?? l.late.id : l.at ? (blocks(l.at.k).find(b => b.id === l.at!.id)?.taskId ?? l.at.id) : undefined)) { none.push(l.t); wait = [...wait, l.late ?? { id: 'w' + l.id, t: l.t, m: l.m }] }
   for (const t of none) { const g = goals.find(x => x.t === t); if (g) wait = [...wait, { id: 'g' + m + t, t, m: g.m }] }
   if (wait.length !== later().length || gone.size) setLater(wait)
   put('goals', { items: { ...saved<Record<string, Goal[]>>('goals'), [m]: [...goalsOf(m), ...got] } }); setPrefs({ planned: m }); return { got, none }

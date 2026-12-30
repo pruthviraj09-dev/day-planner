@@ -1,6 +1,7 @@
 'use client'
 import { clock, span } from '@/lib/time'
-import { change, cheer, setUI, useStore } from '@/lib/store'
+import { change, cheer, setUI } from '@/lib/store'
+import { useStore } from '@/lib/use-store'
 import { lay, shift, tired, type Laid } from '@/lib/late'
 import { lighten } from '@/lib/quick'
 import { useTick } from './hooks'

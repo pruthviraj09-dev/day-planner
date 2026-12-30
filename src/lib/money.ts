@@ -1,4 +1,4 @@
-import { add, date, key, today, uid } from './time'
+import { add, date, key, timeZone, today, uid } from './time'
 import { day, prefs, put, saved } from './store'
 import { buys, inMonth, lastDay, monthOf, nextMonth, total } from './buy'
 
@@ -99,12 +99,12 @@ export function billReminder(): { pay: Charge[]; renew: Charge[] } | null {
 export const dueOn = (k: string) => k < today() ? [] : bills().flatMap(b => unpaid(b, k)).filter(c => c.k === k)
 export const inDays = (k: string) => { const n = Math.round((+date(k) - +date(today())) / 864e5); return !n ? 'today' : n === 1 ? 'tomorrow' : n > 0 ? `in ${n} days` : n === -1 ? 'yesterday' : `${-n} days ago` }
 
-const home = () => { try { return /Calcutta|Kolkata/.test(Intl.DateTimeFormat().resolvedOptions().timeZone) ? '₹' : '' } catch { return '' } }
+const home = () => { try { return /Calcutta|Kolkata/.test(timeZone()) ? '₹' : '' } catch { return '' } }
 export const currency = () => prefs().cur ?? home()
-export const money = (n: number) => `${n < 0 ? '-' : ''}${currency()}${Math.abs(Math.round(n)).toLocaleString(currency() === '₹' ? 'en-IN' : 'en')}`
+export const money = (n: number) => prefs().privateMoney ? '••••' : `${n < 0 ? '-' : ''}${currency()}${Math.abs(Math.round(n)).toLocaleString(currency() === '₹' ? 'en-IN' : 'en')}`
 
 /** Short enough to stand above a narrow bar. */
-export const brief = (n: number) => n < 10000 ? money(n) : `${currency()}${+(n / 1000).toFixed(n < 1e5 ? 1 : 0)}k`
+export const brief = (n: number) => prefs().privateMoney ? '••••' : n < 10000 ? money(n) : `${currency()}${+(n / 1000).toFixed(n < 1e5 ? 1 : 0)}k`
 
 const PIC: [RegExp, string][] = [[/\btaxi\b/i, '🚕'], [/grocer|supermarket/i, '🛒'], [/rent|home|house|maintenance/i, '🏠'], [/electric|power|light/i, '💡'], [/water/i, '🚿'], [/\bgas\b|fuel|petrol/i, '⛽'], [/internet|wi-?fi|broadband|domain/i, '🌐'], [/phone|mobile|recharge/i, '📱'], [/insur/i, '🛡️'], [/card|loan|\bemi\b|credit/i, '💳'], [/\btax/i, '🏛️'], [/school|college|course|fees/i, '🎓'], [/gym|fitness/i, '🏋️'], [/tv|prime|netflix|hotstar|disney|youtube|movie|stream/i, '🍿'], [/music|spotify/i, '🎵'], [/cloud|storage|drive/i, '☁️'], [/game|xbox|playstation/i, '🎮'], [/news|magazine/i, '📰'], [/coffee|\btea\b/i, '☕'], [/food|lunch|dinner|snack|restaurant/i, '🍽️'], [/\b(taxi|cab)\b|bus|train|metro/i, '🚕'], [/doctor|medicine|health/i, '🩺']]
 export const pic = (t: string, sub?: boolean, other = '🧾') => PIC.find(([r]) => r.test(t))?.[1] ?? (sub ? '🔁' : other)

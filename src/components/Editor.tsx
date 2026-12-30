@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { clock, span, today, type Block } from '@/lib/time'
 import { bed, blocks, change, setDay, setUI } from '@/lib/store'
-import { isTask, renameSteps, steps } from '@/lib/tasks'
+import { isTask, steps, taskKey } from '@/lib/tasks'
 import { begin, limit, miss, started, tick } from './hooks'
 import { Art } from './Art'
 import { Steps } from './Steps'
@@ -25,9 +25,10 @@ export function Editor({ k, o }: { k: string; o: Block }) {
   const save = (e: React.FormEvent) => {
     e.preventDefault(); const s = a, f = z
     if (f <= s) return setErr('The end must be after the start.')
+    if ((s !== o.a || f !== o.z) && blocks(k).some(b => b.id !== o.id && b.a < f && b.z > s)) return setErr('That overlaps another activity. Choose a free time.')
     // someone who already chose to stay up late can still rename it
     if (f > bed(k) && (s !== o.a || f !== o.z)) { if (k >= today()) return setUI({ open: null, thief: { k, id: o.id, t: t.trim() || 'Busy', a: s, z: f, ...(o.x ? { i: did.trim() } : {}) } }); return setErr(`That cuts into your 8 hours of sleep. Finish by ${clock(bed(k))}.`) }
-    const name = t.trim() || 'Busy'; close(); change(() => { if (isTask(o)) renameSteps(o.t, name); setDay(k, blocks(k).map(b => b.id === o.id ? { ...b, t: name, a: s, z: f, ...(o.x ? { i: did.trim() || undefined } : {}) } : b)) }, `${name} updated.`)
+    const name = t.trim() || 'Busy'; close(); change(() => { setDay(k, blocks(k).map(b => b.id === o.id ? { ...b, t: name, a: s, z: f, ...(o.x ? { i: did.trim() || undefined } : {}) } : b)) }, `${name} updated.`)
   }
   const live = k === today() && !o.d && !o.x
   return <dialog ref={ref} className="edit" aria-label={`Edit ${o.t}`} onClose={close} onClick={e => { if (e.target === ref.current) close() }}><form onSubmit={save}>
@@ -37,7 +38,7 @@ export function Editor({ k, o }: { k: string; o: Block }) {
       {o.x && <label>What did you do instead?<input id="e-i" value={did} maxLength={80} placeholder="Stayed late at work" onChange={e => setDid(e.target.value)} /></label>}
       <label>What<input id="e-t" value={t} maxLength={80} onChange={e => setT(e.target.value)} /></label>
       <TimeRange a={a} z={z} set={(x, y) => { setR([x, y]); setErr('') }} />
-      {(isTask(o) || steps(o.t).length > 0) && <Steps t={o.t} />}
+      {(isTask(o) || steps(o.t, taskKey(o, k)).length > 0) && <Steps t={o.t} id={taskKey(o, k)} />}
       <div className="also">{live && <button type="button" onClick={() => begin(o)}><Sym n="timer" />Start {span(limit(o))} timer</button>}
         <button type="button" onClick={() => setUI({ open: null, ask: { task: { t: o.t, m: o.z - o.a, k: null, start: null, lo: 0, hi: 1440 }, skip: o.id, day: k } })}><Sym n="find" />Find another time</button></div>
     </div>

@@ -1,22 +1,30 @@
-import { useSyncExternalStore } from 'react'
 import type { Pose } from './me'
 import type { Late } from './thief'
 import type { Won } from './piggy'
-import { add, date, readDay, sort, uniqueBlocks, SLEEP, today, type Block, type Task } from './time'
+import { add, date, readDay, readTask, sort, uniqueBlocks, SLEEP, today, type Block, type Task } from './time'
 import { carve, onDay } from './engine'
 import type { Basics } from './routine'
+import { mergeDoc, reverseChange, same } from './merge'
 import type { Link } from './sync'
 import { due, isRep, reps, type Rep } from './repeat'
 
-export type Later = { id: string; t: string; m: number; text?: string; from?: string }
+export type Later = { id: string; t: string; m: number; text?: string; from?: string; taskId?: string; timing?: Pick<Task, 'k' | 'start' | 'lo' | 'hi'> }
 export type Habit = { id: string; t: string; m: number; days: number[]; when: 'any' | 'morning' | 'evening'; /** the days it had before it was changed, each until that day, oldest first */ was?: { to: string; days: number[] }[] }
-export type Day = { weatherCode?: number; memory?: string; /** tasks ticked off that had no place in the day */ did?: { id: string; t: string; m: number }[]; b?: Block[]; /** the kind of day it was switched to, and what that laid down, see kinds.ts */ tpl?: { id: string; t: string; rest?: boolean; b: Block[] }; /** repeating things taken off this day by hand */ rx?: string[]; /** the minute work really ended; past 1440 is after midnight */ left?: number; /** do not ask about it before this minute */ leftAsk?: number; /** the evening tidy up was put off */ tidy?: boolean; /** by block: how many minutes it really took, see honest.ts */ real?: Record<string, number>; /** already asked how long these took */ timed?: string[]; /** the morning brief was read */ brief?: boolean; /** a Friday that ended with nothing open */ zero?: boolean; /** bad habits given in to, see quit.ts */ bad?: { id: string; n: number; w?: string }[]; /** when you really slept, in minutes from midnight; before it is negative */ slept?: [number, number]; sleepSeen?: boolean; /** by block: the minute it was started and how long it was worked on */ go?: Record<string, [number, number]>; kept?: boolean; h?: string[]; /** 250 ml glasses, from before water was counted in litres */ water?: number; litres?: number; mood?: number; note?: string; big?: string; bigD?: boolean; seen?: boolean; /** the buying reminder was put off for this day */ buySeen?: boolean; billSeen?: boolean; /** said in the evening that nothing was spent */ noSpend?: boolean; /** the payday plan was put off for this day */ payLater?: boolean; /** the minute the phone says that today's money is nearly gone */ near?: number; /** things that may get wet, already asked about */ dry?: string[]; /** answers to "are you on it?": block and minute */ ok?: Record<string, number>; /** no questions before this minute */ hold?: number; /** praise already given */ yay?: string[]; /** times you drifted off */ slip?: { m: number; id: string; t: string; w: string }[]; /** daily things skipped on a low energy day */ low?: Block[]; /** timed work: when it ended, and how many minutes */ focus?: [number, number][] }
+export type Day = { conflicts?: Block[]; resolvedConflicts?: Block[]; weatherCode?: number; memory?: string; /** tasks ticked off that had no place in the day */ did?: { id: string; t: string; m: number; taskId?: string }[]; b?: Block[]; /** the kind of day it was switched to, and what that laid down, see kinds.ts */ tpl?: { id: string; t: string; rest?: boolean; b: Block[] }; /** repeating things taken off this day by hand */ rx?: string[]; /** the minute work really ended; past 1440 is after midnight */ left?: number; /** do not ask about it before this minute */ leftAsk?: number; /** the evening tidy up was put off */ tidy?: boolean; /** by block: how many minutes it really took, see honest.ts */ real?: Record<string, number>; /** already asked how long these took */ timed?: string[]; /** the morning brief was read */ brief?: boolean; /** a Friday that ended with nothing open */ zero?: boolean; /** bad habits given in to, see quit.ts */ bad?: { id: string; n: number; w?: string }[]; /** when you really slept, in minutes from midnight; before it is negative */ slept?: [number, number]; sleepSeen?: boolean; /** by block: the minute it was started and how long it was worked on */ go?: Record<string, [number, number]>; kept?: boolean; h?: string[]; /** 250 ml glasses, from before water was counted in litres */ water?: number; litres?: number; mood?: number; note?: string; big?: string; bigD?: boolean; seen?: boolean; /** the buying reminder was put off for this day */ buySeen?: boolean; billSeen?: boolean; /** said in the evening that nothing was spent */ noSpend?: boolean; /** the payday plan was put off for this day */ payLater?: boolean; /** the minute the phone says that today's money is nearly gone */ near?: number; /** things that may get wet, already asked about */ dry?: string[]; /** answers to "are you on it?": block and minute */ ok?: Record<string, number>; /** no questions before this minute */ hold?: number; /** praise already given */ yay?: string[]; /** times you drifted off */ slip?: { m: number; id: string; t: string; w: string }[]; /** daily things skipped on a low energy day */ low?: Block[]; /** timed work: when it ended, and how many minutes */ focus?: [number, number][] }
 /** A usual day is a list of blocks; text is how the first version saved it. */
 export type Saved = Block[] | string
 export type Routines = { weekday: Block[]; weekend: Block[] }
 export type Plan = { weekday: Saved; weekend: Saved; from: string }
 export const routine = (v: Saved): Block[] => (typeof v === 'string' ? readDay(v).b : uniqueBlocks(v)).map(b => ({ ...b }))
 export type Prefs = {
+  theme?: 'system' | 'light' | 'dark' | 'amoled'
+  density?: 'comfortable' | 'compact'
+  reduceMotion?: boolean
+  privateMoney?: boolean
+  dashboardOrder?: string[]
+  dashboardHidden?: string[]
+  dashboardCollapsed?: string[]
+  noticeMuted?: Record<string, number>
   roomHidden?: string[]
   wall?: string
   print?: number
@@ -47,14 +55,45 @@ export const EXAMPLE = {
 }
 
 const LS = 'day-planner'
-const load = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(LS + k) || 'null') ?? d } catch { return d } }
-const store = (k: string, v: unknown) => { try { localStorage.setItem(LS + k, JSON.stringify(v)) } catch { /* private window: carry on without it */ } }
+const failed = new Map<string, unknown>(), unreadable = new Map<string, string | null>()
+const load = <T,>(k: string, d: T): T => {
+  if (typeof window === 'undefined') return d
+  let raw: string | null = null
+  try {
+    raw = localStorage.getItem(LS + k)
+    const v = raw === null ? null : JSON.parse(raw)
+    if (v !== null && typeof d === 'object' && (typeof v !== 'object' || Array.isArray(v))) throw new Error('Invalid stored document')
+    unreadable.delete(k)
+    return v ?? d
+  } catch { unreadable.set(k, raw); return d }
+}
+export const storageReadProblem = () => unreadable.size > 0
+export const storageProblem = () => failed.size > 0 || storageReadProblem()
+export const storageRecovery = () => Object.fromEntries([...unreadable].map(([k, raw]) => [LS + k, raw]))
+if (typeof window !== 'undefined') window.addEventListener('beforeunload', e => { if (storageProblem()) { e.preventDefault(); e.returnValue = '' } })
+const store = (k: string, v: unknown) => {
+  if (typeof window === 'undefined') return
+  // Never overwrite an unreadable value in the process of recovering or syncing.
+  if (unreadable.has(k)) { failed.set(k, v); return }
+  try { localStorage.setItem(LS + k, JSON.stringify(v)); failed.delete(k) }
+  catch { failed.set(k, v) }
+}
+export function retryStorage() { for (const [k, v] of [...failed]) store(k, v); bump(); return !storageProblem() }
+/** Explicit recovery only, after offering to export the original unreadable values. */
+export function replaceUnreadableStorage() {
+  const current: Record<string, unknown> = { '': D, '-sync': L, '-run': ui.run, '-draft': ui.draft, '-ack': ui.ack }
+  for (const k of [...unreadable.keys()]) { unreadable.delete(k); store(k, failed.get(k) ?? current[k] ?? null) }
+  retryStorage()
+}
+
 
 /* ---------- documents: one each for the usual day, lists, and every day ---------- */
 type Draft = { dump?: string; plan?: Routines; basics?: Basics; step?: number }
 const loadDraft = (): Draft => { const d = load<Draft>('-draft', {}); if (d.plan) d.plan = { weekday: routine(d.plan.weekday), weekend: routine(d.plan.weekend) }; return d }
 let D: Record<string, any> = load('', {})
-let version = 0, txn: Map<string, any> | null = null, last: Map<string, any> | null = null
+type Snapshot = { before: Map<string, any>; after: Map<string, any> }
+let version = 0, txn: Map<string, any> | null = null
+const history: Snapshot[] = [], future: Snapshot[] = []
 const subs = new Set<() => void>(), made = new Map<string, Block[]>(), read = new Map<string, Block[]>()
 const bump = () => { version++; made.clear(); read.clear(); subs.forEach(f => f()) }
 export const poke = bump
@@ -65,17 +104,28 @@ let L = load<Link | null>('-sync', null), changed = () => {}
 export const link = () => L
 export const setLink = (l: Link | null) => { L = l; store('-sync', l) }
 export const docs = () => D
+/** A synchronous, read-only snapshot for the server's reminder calculation. No writes or awaits inside this scope. */
+export function readSnapshot<T>(snapshot: Record<string, unknown>, readOnly: () => T): T {
+  const previous = D; D = snapshot; made.clear(); read.clear()
+  try { return readOnly() } finally { D = previous; made.clear(); read.clear() }
+}
 /** Puts in documents that came from the account; they do not count as changes made here. */
-export const setDocs = (d: Record<string, any>, all = false) => { D = all ? d : { ...D, ...d }; if (txn) txn = null; if (all) last = null; store('', D); bump() }
+export const setDocs = (d: Record<string, any>, all = false) => { D = all ? d : { ...D, ...d }; if (txn) txn = null; if (all) { history.length = 0; future.length = 0 }; store('', D); bump() }
 export const onChange = (f: () => void) => { changed = f }
 /** Another tab of this browser saved something. */
 if (typeof addEventListener === 'function') addEventListener('storage', e => {
   if (e.key && !e.key.startsWith(LS)) return
+  if (storageProblem()) return // do not discard unsaved in-memory edits
   D = load('', {}); L = load<Link | null>('-sync', null); ui.run = load<Run | null>('-run', null); bump()
 })
-export const useStore = () => useSyncExternalStore(f => (subs.add(f), () => { subs.delete(f) }), () => version, () => 0)
+export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 
 export const ui = {
+  searchTask: null as string | null,
+  searchAnchor: null as { page: string; id: string } | null,
+  calendarTarget: null as string | null,
+  moneyTarget: null as string | null,
+  moneyTab: null as 'now' | 'spend' | 'bills' | 'invest' | 'reports' | null,
   /** something that repeats, waiting to be confirmed */ rep: null as (Omit<Rep, 'id'> & { sure?: boolean }) | null,
   sel: today(), ask: null as Ask | null, open: null as string | null, toast: null as { m: string; undo: boolean; ask?: Ask } | null,
   /** asks what was done instead of this missed thing */ instead: null as { k: string; id: string; ask?: Ask } | null,
@@ -105,7 +155,9 @@ export const cheer = (m: string, face: Pose = 'ok') => { setUI({ cheer: m, face,
 
 /* ---------- saving, with undo ---------- */
 export function put(id: string, v: object) {
-  if (txn && !txn.has(id)) txn.set(id, D[id])
+  if (txn && !txn.has(id)) {
+    const old = D[id]; txn.set(id, structuredClone(id.startsWith('d-') && 'b' in v && !old?.b ? { ...old, b: blocks(id.slice(2)) } : old))
+  }
   note(id); D[id] = v
   store('', D); bump(); changed()
 }
@@ -114,13 +166,36 @@ function note(id: string) { if (L && !(id in L.base)) setLink({ ...L, base: { ..
 /** Everything in one go. What is not in `d` is emptied. */
 export function putAll(d: Record<string, any>) {
   const all: Record<string, any> = { ...d }; for (const id in D) if (!(id in d)) all[id] = {}
-  for (const id in all) { if (txn && !txn.has(id)) txn.set(id, D[id]); note(id) }
+  for (const id in all) { if (txn && !txn.has(id)) txn.set(id, structuredClone(D[id])); note(id) }
   D = all; store('', D); bump(); changed()
 }
 /** Leaves nothing behind in this browser. */
-export const wipe = () => { D = {}; L = null; last = null; try { Object.keys(localStorage).filter(k => k.startsWith(LS)).forEach(k => localStorage.removeItem(k)) } catch { /* nothing was kept */ } setUI({ run: null, ack: '', toast: null, open: null, ask: null, instead: null, draft: {}, sel: today() }) }
-export function change(fn: () => void, msg: string, ask?: Ask) { txn = new Map(); try { fn() } finally { last = txn; txn = null } say(msg, true, ask) }
-export function undo() { last?.forEach((v, id) => put(id, v ?? {})); last = null; setUI({ toast: null, open: null }) }
+export const wipe = () => { D = {}; L = null; history.length = 0; future.length = 0; failed.clear(); unreadable.clear(); try { Object.keys(localStorage).filter(k => k.startsWith(LS)).forEach(k => localStorage.removeItem(k)) } catch { /* nothing was kept */ } setUI({ run: null, ack: '', toast: null, open: null, ask: null, instead: null, draft: {}, sel: today() }) }
+export function change(fn: () => void, msg: string, ask?: Ask) {
+  if (txn) return fn()
+  const before = new Map<string, any>(); txn = before
+  try { fn() } finally { txn = null }
+  const after = new Map([...before].map(([id]) => [id, structuredClone(D[id])]))
+  const changed = [...before].some(([id, v]) => !same(v, after.get(id)))
+  if (changed) { history.push({ before, after }); if (history.length > 50) history.shift(); future.length = 0 }
+  say(msg, changed, ask)
+}
+export const canRedo = () => future.length > 0
+export const canUndo = () => history.length > 0
+function replay(from: Snapshot[], to: Snapshot[]) {
+  const entry = from.pop(); if (!entry) return
+  const before = new Map<string, any>(), after = new Map<string, any>()
+  for (const [id, old] of entry.before) {
+    const now = D[id], reversed = reverseChange(old, entry.after.get(id), now), value = id.startsWith('d-') ? mergeDoc(id, undefined, reversed, reversed) : reversed
+    if (same(now, value)) continue
+    before.set(id, structuredClone(now)); put(id, value ?? {}); after.set(id, structuredClone(D[id]))
+  }
+  if (before.size) to.push({ before, after })
+  setUI({ open: null }); say(from === history ? 'Action undone.' : 'Action redone.', from === future)
+}
+export const undo = () => replay(history, future)
+export const redo = () => replay(future, history)
+
 
 /* ---------- reading ---------- */
 export const plan = (): Plan | null => D.plan?.weekday != null ? D.plan : null
@@ -153,13 +228,6 @@ export const bed = (k: string) => wake(add(k, 1)) + 1440 - SLEEP
 /* ---------- writing ---------- */
 export function patchDay(k: string, p: Day) {
   const id = 'd-' + k
-  // Undo restores the whole day. Carry later postcard edits into its snapshot.
-  if (!txn && last?.has(id) && ('memory' in p || 'weatherCode' in p)) {
-    const before = { ...last.get(id) }
-    if ('memory' in p) before.memory = p.memory
-    if ('weatherCode' in p) before.weatherCode = p.weatherCode
-    last.set(id, before)
-  }
   put(id, { ...day(k), ...p })
 }
 export function setDay(k: string, b: Block[]) {
@@ -167,7 +235,7 @@ export function setDay(k: string, b: Block[]) {
   const all = reps().map(r => 'p' + r.id), rx = (day(k).rx ?? []).filter(i => !b.some(o => o.id === i)), gone = all.length ? blocks(k).map(o => o.id).filter(i => all.includes(i) && !b.some(o => o.id === i)) : []
   patchDay(k, { b: sort(b), ...(gone.length || day(k).rx ? { rx: [...new Set([...rx, ...gone])] } : {}) })
 }
-export const setLater = (items: Later[]) => put('later', { items })
+export const setLater = (items: Later[]) => put('later', { items: items.map(i => { if (i.timing || !i.text) return i; const { k, start, lo, hi } = readTask(i.text); return { ...i, timing: { k, start, lo, hi } } }) })
 export const setPrefs = (p: Partial<Prefs>) => { const w = prefs().work.join(); put('prefs', { ...prefs(), ...p }); if (p.work && p.work.join() !== w) rebuildAhead() }
 
 /** Adds what comes back by itself: repeating things first, then habits. Nothing starts before `now`. */
@@ -175,7 +243,7 @@ export function withHabits(k: string, b: Block[], now = 0): Block[] {
   for (const r of reps()) {
     const id = 'p' + r.id; if (!due(r, k) || day(k).rx?.includes(id) || b.some(x => x.id === id)) continue
     const all = onDay({ t: r.t, m: r.m, k, start: r.start != null && r.start >= now ? r.start : null, lo: Math.max(now, r.lo ?? 0), hi: r.hi ?? 1440 }, k, { from: b, anytime: true, id })
-    const o = all.find(x => x.kind === 'at' && !x.off) ?? all.find(x => x.kind === 'free') ?? all.find(x => x.kind === 'ease' || x.kind === 'lunch' || x.kind === 'shift')
+    const o = all.find(x => x.kind === 'at' && !x.off && !x.replaces) ?? all.find(x => x.kind === 'free') ?? all.find(x => x.kind === 'ease' || x.kind === 'lunch' || x.kind === 'shift')
     if (o) b = o.b
   }
   for (const h of habits()) {
@@ -190,7 +258,7 @@ export function withHabits(k: string, b: Block[], now = 0): Block[] {
 export function rebuild(k: string) {
   const old = day(k).b
   if (!old) return
-  const mine = old.filter(b => b.n || b.x || isRep(b.id) && (b.d || reps().some(r => 'p' + r.id === b.id && due(r, k))) || b.id[0] === 'h' && (b.d || habits().some(h => 'h' + h.id === b.id && habitDue(h, k))))
+  const mine = old.filter(b => b.n || b.d || b.x || isRep(b.id) && (b.d || reps().some(r => 'p' + r.id === b.id && due(r, k))) || b.id[0] === 'h' && (b.d || habits().some(h => 'h' + h.id === b.id && habitDue(h, k))))
   let b: Block[] = (day(k).tpl?.b ?? usual(k)).map(x => ({ ...x, d: old.some(o => o.d && o.t === x.t && o.a === x.a) }))
   mine.forEach(x => { b = carve(b, x.a, x.z) })
   const low = day(k).low
@@ -243,7 +311,7 @@ export function roll() {
     if (k >= today() || day(k).kept) continue
     const left = (day(k).b ?? []).filter(b => b.n && !b.d)
     if (!left.length) continue
-    left.forEach(b => items.some(i => i.id === 'r' + k + b.id) || items.push({ id: 'r' + k + b.id, t: b.t, m: b.z - b.a, from: k })); patchDay(k, { kept: true })
+    left.forEach(b => items.some(i => i.id === 'r' + k + b.id) || items.push({ id: 'r' + k + b.id, taskId: b.taskId ?? (b.n ? b.id : `${k}:${b.id}`), t: b.t, m: b.z - b.a, from: k })); patchDay(k, { kept: true })
   }
   // a repeating thing that was due and not done waits for a new time, once; daily ones simply come again tomorrow
   let seen = false; const list = reps().map(r => {
@@ -251,12 +319,32 @@ export function roll() {
     let k = add(today(), -1), i = 0; while (i < 35 && k >= r.from && !due(r, k)) { k = add(k, -1); i++ }
     if (i >= 35 || k < r.from || k <= (r.seen ?? '')) return r
     seen = true; const id = 'p' + r.id
-    if (!day(k).rx?.includes(id) && !blocks(k).some(b => b.id === id && b.d) && !items.some(x => x.t.toLowerCase() === r.t.toLowerCase())) items.push({ id: 'r' + k + id, t: r.t, m: r.m, from: k })
+    if (!day(k).rx?.includes(id) && !blocks(k).some(b => b.id === id && b.d) && !items.some(x => x.id === 'r' + k + id || x.taskId === `${k}:${id}`)) items.push({ id: 'r' + k + id, taskId: `${k}:${id}`, t: r.t, m: r.m, from: k })
     return { ...r, seen: k }
   })
   if (seen) put('repeat', { items: list })
   if (items.length !== later().length) setLater(items)
 }
 
+/** Older records did not keep an absolute date or an instance checklist. Migrate without changing their titles. */
+export function repairLegacy() {
+  const wait = later()
+  if (wait.some(i => i.text && !i.timing)) setLater(wait)
+  const doc = D.steps
+  if (!doc?.items || doc.schema === 2) return
+  const items = { ...doc.items }
+  const copy = (t: string, id: string, clean = false) => {
+    const old = items[t.trim().toLowerCase()]
+    if (Array.isArray(old) && !(`@${id}` in items)) items[`@${id}`] = old.map((s: { id: string; t: string; d?: boolean }) => clean ? { id: s.id, t: s.t } : { ...s })
+  }
+  for (const i of wait) copy(i.t, i.taskId ?? i.id)
+  for (const k of new Set([...stored(), today()])) {
+    for (const b of blocks(k)) copy(b.t, b.taskId ?? (b.n ? b.id : `${k}:${b.id}`))
+    for (const b of day(k).did ?? []) copy(b.t, b.taskId ?? b.id)
+  }
+  for (const r of reps()) copy(r.t, `p${r.id}`, true)
+  put('steps', { ...doc, schema: 2, items })
+}
+
 /** For tests. */
-export const reset = (d: Record<string, any>) => { D = d; L = null; bump() }
+export const reset = (d: Record<string, any>) => { D = d; L = null; history.length = 0; future.length = 0; failed.clear(); unreadable.clear(); bump() }
