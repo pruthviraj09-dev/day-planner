@@ -1,4 +1,5 @@
 'use client'
+import { Walker } from './Walker'
 import { isTask } from '@/lib/tasks'
 import { TaskUmbrella, useDoneStamp } from './PlannerScenes'
 import { prefs } from '@/lib/store'
@@ -21,6 +22,7 @@ type Grab = { o: Block; size: boolean; on: boolean; el: HTMLElement; id: number;
 /** A day drawn to scale. Drag a block to move it, its bottom edge to stretch it, tap to edit. On a touch screen the grip drags at once and the block itself after a short hold. */
 export function Timeline({ b, wake, night, sleepMinutes = 480, now = -1, scale: per = 1.3, fresh, onOpen, onMove, onTick, onMiss, started, ended, aim }: Props) {
   const [drag, setDrag] = useState<{ id: string; a: number; z: number } | null>(null), g = useRef<Grab | null>(null), line = useRef<HTMLDivElement>(null), goal = useRef<{ a: number; z: number } | null>(null), land = useRef<{ id: string; top: number } | null>(null), quiet = useRef(0)
+  const carrier = useRef<HTMLSpanElement>(null)
   const u = useUnit()
   const from = Math.floor(Math.min(wake, ...b.map(x => x.a)) / 60) * 60, to = Math.max(Math.min(night, 1440), ...b.map(x => x.z)), { y, minute } = scale(b, from, to, per * u, ROOM * u)
   // the block sits under the finger, wherever the page has scrolled to; only its goal moves in steps of 5 minutes
@@ -28,6 +30,11 @@ export function Timeline({ b, wake, night, sleepMinutes = 480, now = -1, scale: 
     const s = g.current, box = line.current?.getBoundingClientRect(); if (!s || !box) return
     const edge = s.at - box.top - s.off, snap = (v: number) => Math.round(minute(v) / SNAP) * SNAP, len = s.o.z - s.o.a, a = s.size ? s.o.a : Math.min(1440 - len, Math.max(0, snap(edge))), z = s.size ? Math.min(1440, Math.max(s.o.a + 5, snap(edge))) : a + len
     if (s.size) s.el.style.height = `${Math.max(20, edge - y(s.o.a))}px`; else s.el.style.transform = `translateY(${edge - y(s.o.a)}px)`
+    if (!s.size && carrier.current) {
+      const hand = carrier.current
+      hand.style.transform = `translate(${s.el.offsetLeft - hand.offsetWidth * .88}px,${edge + Math.min(18, s.el.offsetHeight / 2) - hand.offsetHeight * .325}px)`
+      hand.style.visibility = 'visible'
+    }
     if (goal.current?.a !== a || goal.current.z !== z) { goal.current = { a, z }; setDrag({ id: s.o.id, a, z }) }
   }
   const step = useRef(follow); useEffect(() => { step.current = follow })
@@ -56,6 +63,7 @@ export function Timeline({ b, wake, night, sleepMinutes = 480, now = -1, scale: 
     const s = g.current, to = goal.current; g.current = goal.current = null; if (!s) return
     clearTimeout(s.wait); cancelAnimationFrame(s.raf)
     if (!s.on) { if (keep && !s.wait) onOpen(s.o); return }
+    if (carrier.current) carrier.current.style.visibility = 'hidden'
     quiet.current = Date.now() + 400; land.current = { id: s.o.id, top: s.el.getBoundingClientRect().top }
     s.el.style.transform = ''; s.el.style.height = s.h; setDrag(null)
     if (keep && to && (to.a !== s.o.a || to.z !== s.o.z)) onMove(s.o, to.a, to.z)
@@ -68,9 +76,11 @@ export function Timeline({ b, wake, night, sleepMinutes = 480, now = -1, scale: 
   })
   const end = useRef(drop); useEffect(() => { end.current = drop })
   useEffect(() => {
+    const cancel = () => { if (g.current) end.current(false) }
+    window.addEventListener('blur', cancel)
     const el = line.current!, still = (e: TouchEvent) => { if (g.current?.on && e.cancelable) e.preventDefault() }, esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && g.current?.on) { e.preventDefault(); end.current(false) } }, menu = (e: Event) => { if (g.current) e.preventDefault() }
     el.addEventListener('touchmove', still, { passive: false }); el.addEventListener('contextmenu', menu); addEventListener('keydown', esc)
-    return () => { el.removeEventListener('touchmove', still); el.removeEventListener('contextmenu', menu); removeEventListener('keydown', esc); if (g.current) { clearTimeout(g.current.wait); cancelAnimationFrame(g.current.raf); g.current = null } }
+    return () => { window.removeEventListener('blur', cancel); el.removeEventListener('touchmove', still); el.removeEventListener('contextmenu', menu); removeEventListener('keydown', esc); if (g.current) { clearTimeout(g.current.wait); cancelAnimationFrame(g.current.raf); g.current = null } }
   }, [])
   const slept = Math.max(0, sleepMinutes - Math.max(0, Math.max(0, ...b.map(x => x.z)) - night))
   const hours = []; for (let h = from; h < to; h += 60) hours.push(h)
@@ -78,6 +88,7 @@ export function Timeline({ b, wake, night, sleepMinutes = 480, now = -1, scale: 
   const { stamp, mark } = useDoneStamp()
   return <div ref={line} className={`line ${drag ? 'moving' : ''}`} style={{ height: y(to) + 64 * u }}>
     {mark}
+    {drag && <span className="timeline-carrier" ref={carrier} aria-hidden="true"><Walker action="carry" /></span>}
     {hours.map(h => <div key={h} className="hour" style={{ top: y(h) }}><span>{clock(h).replace(':00', '')}</span></div>)}
     {drag && <div className={`slot ${fits ? '' : 'no'}`} aria-hidden="true" style={{ top: y(spot!.a), height: Math.max(20, y(spot!.z) - y(spot!.a) - 3) }}></div>}
     {b.map((o, i) => { const m = drag?.id === o.id ? { ...o, a: spot!.a, z: spot!.z } : o, len = m.z - m.a, over = b.slice(0, i).some(x => x.z > o.a), px = y(o.z) - y(o.a)

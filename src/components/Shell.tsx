@@ -1,5 +1,6 @@
 'use client'
-import { PageCrossing, PlannerLoading } from './PlannerScenes'
+import { CardParkour } from './CompanionActions'
+import { PageCrossing, Photobomb, PlannerLoading } from './PlannerScenes'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -80,6 +81,27 @@ function Ready({ children }: { children: React.ReactNode }) {
   useStore(); useTick(20e3)
   const path = usePathname(), t = today(), has = !!plan()
   const minute = nowMin()
+  useLayoutEffect(() => {
+    const root = document.documentElement.style
+    function updateLight() {
+      const angle = (nowMin() / 60 - 6) * Math.PI / 12
+      const daylight = Math.max(0, Math.sin(angle))
+      const x = Math.cos(angle) * (2 + 5 * Math.min(1, daylight * 4))
+      const y = 2 + daylight * 2
+      const shadow = (offset: number) => `drop-shadow(${offset.toFixed(2)}px ${y.toFixed(2)}px 3px rgb(29 20 49 / ${(0.16 + daylight * 0.11).toFixed(2)}))`
+      root.setProperty('--pfp-shadow', shadow(x))
+      root.setProperty('--pfp-mirrored', shadow(-x))
+    }
+    updateLight()
+    document.addEventListener('visibilitychange', updateLight)
+    window.addEventListener('pageshow', updateLight)
+    return () => {
+      document.removeEventListener('visibilitychange', updateLight)
+      window.removeEventListener('pageshow', updateLight)
+      root.removeProperty('--pfp-shadow')
+      root.removeProperty('--pfp-mirrored')
+    }
+  }, [minute])
   const period = minute < 330 || minute >= 1170 ? 'night' : minute < 480 ? 'dawn' : minute >= 1020 ? 'dusk' : 'day'
   const [seen, setSeen] = useState(t)
   useEffect(() => { if (has && cloud.ready) roll() }, [t, has, cloud.ready]) // first see what other devices did
@@ -109,6 +131,9 @@ function Ready({ children }: { children: React.ReactNode }) {
   return <>
     <Navigation path={path} />
     <PageCrossing path={path} />
+    {!reduceMotion && <div key={path} className="companion-actions">
+      <Photobomb /><CardParkour />
+    </div>}
     <main id="main-content" tabIndex={-1} data-page={path} data-period={period}><StorageWarning /><ScheduleConflicts />{children}</main>
     <NapReminder />
     <RunBar show={path === '/' && ui.sel === t} />

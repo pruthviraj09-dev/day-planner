@@ -55,7 +55,7 @@ export function Standing({ p, look = wearing(), stretch = false }: { p: Pose; lo
 /** Keep the planner's face and headwear, with a separate articulated walking outfit. */
 export function Walker({ look = wearing(), action = 'walk', month, previous }: {
   look?: Look
-  action?: 'walk' | 'push' | 'sweep' | 'pull' | 'climb'
+  action?: 'walk' | 'push' | 'sweep' | 'pull' | 'climb' | 'carry' | 'run'
   month?: string
   previous?: string
 }) {

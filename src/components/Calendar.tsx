@@ -1,4 +1,6 @@
 'use client'
+import { Walker } from './Walker'
+import { positionCarry } from './carry'
 import { CalendarPull, EmptyScene } from './PlannerScenes'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
@@ -45,11 +47,43 @@ export function Calendar() {
   const open = (x: string, id: string | null = null) => { setUI({ sel: x, open: id, ask: null }); router.push('/') }
   // things you added can be dragged to another day
   const held = useRef<{ o: Block; k: string } | null>(null), [over, setOver] = useState<string | null>(null)
-  const lift = (o: Block, from: string) => o.n && !o.d && from >= today() ? { draggable: true, onDragStart: (e: React.DragEvent) => { e.stopPropagation(); e.dataTransfer.setData('text/plain', o.t); e.dataTransfer.effectAllowed = 'move'; held.current = { o, k: from } }, onDragEnd: () => { held.current = null; setOver(null) } } : {}
+  const carrier = useRef<HTMLDivElement>(null)
+  const release = () => {
+    held.current = null
+    setOver(null)
+    if (carrier.current) { carrier.current.style.visibility = 'hidden'; carrier.current.dataset.active = 'false' }
+  }
+  useEffect(() => {
+    const follow = (e: DragEvent) => {
+      if (held.current && carrier.current && carrier.current.dataset.active === 'true') positionCarry(carrier.current, e.clientX, e.clientY)
+    }
+    document.addEventListener('dragover', follow)
+    window.addEventListener('dragend', release)
+    window.addEventListener('drop', release)
+    window.addEventListener('blur', release)
+    return () => {
+      document.removeEventListener('dragover', follow)
+      window.removeEventListener('dragend', release)
+      window.removeEventListener('drop', release)
+      window.removeEventListener('blur', release)
+    }
+  }, [])
+  const lift = (o: Block, from: string) => o.n && !o.d && from >= today() ? { draggable: true, onDragStart: (e: React.DragEvent) => { e.stopPropagation(); e.dataTransfer.setData('text/plain', o.t); e.dataTransfer.effectAllowed = 'move'; held.current = { o, k: from }
+    const el = carrier.current
+    if (!el) return
+    el.dataset.active = String(!prefs().reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    if (el.dataset.active === 'true') {
+      el.querySelector('span')!.textContent = emoji(o.t) + ' ' + o.t
+      const blank = document.createElement('canvas')
+      blank.width = blank.height = 1
+      e.dataTransfer.setDragImage(blank, 0, 0)
+      positionCarry(el, e.clientX, e.clientY)
+    }
+  }, onDragEnd: release } : {}
   const land = (x: string) => ({
     onDragOver: (e: React.DragEvent) => { if (held.current && x >= today()) { e.preventDefault(); if (over !== x) setOver(x) } }, onDragLeave: () => setOver(v => v === x ? null : v),
     onDrop: (e: React.DragEvent) => {
-      const h = held.current; e.preventDefault(); setOver(null); held.current = null; if (!h || h.k === x) return
+      const h = held.current; e.preventDefault(); release(); if (!h || h.k === x) return
       let s: ReturnType<typeof moveDay> = null; change(() => { s = moveDay(h.o, h.k, x) }, '')
       const at = s as ReturnType<typeof moveDay>; if (at) { say(`${h.o.t} moved to ${fmt(x, { weekday: 'long' })} at ${clock(at.a)}.`, true); setK(x) } else say(`No free time for ${h.o.t} on ${fmt(x, { weekday: 'long' })}.`)
     } })
@@ -57,6 +91,7 @@ export function Calendar() {
   useEffect(() => { const el = strip.current, c = el?.children[month] as HTMLElement | undefined; if (el && c) el.scrollLeft = c.offsetLeft - (el.clientWidth - c.offsetWidth) / 2 }, [month])
   const f = monthFacts(k), ahead = comingUp()
   return <div className="w page cal">
+    <div ref={carrier} className="carried calendar-carrier" aria-hidden="true"><Walker action="carry" /><span /></div>
     <div className="calhead" {...swipe}><h1><CalendarPull month={k.slice(0, 7)} />{view === 'month' ? <>{fmt(k, { month: 'long' })} <em>{d.getFullYear()}</em></> : <>{fmt(days[0], { day: 'numeric', month: 'short' })} <em>to {fmt(days[6], { day: 'numeric', month: 'short' })}</em></>}</h1>
       <div className="row"><div className="ampm" role="group" aria-label="View"><button aria-pressed={view === 'month'} onClick={() => setView('month')}>Month</button><button aria-pressed={view === 'week'} onClick={() => setView('week')}>Week</button></div>
         <button className="quiet" aria-label="Earlier" onClick={() => shift(-1)}><Sym n="prev" /></button><button className="quiet" onClick={() => setK(today())}><Sym n="today" />Today</button><button className="quiet" aria-label="Later" onClick={() => shift(1)}><Sym n="next" /></button><PlanButton /></div></div>

@@ -162,7 +162,7 @@ export function Tasks() {
         </div>
         {visible.length < done.length && <button className="quiet gapt" disabled={!!sweeping} onClick={() => setSwept(new Set())}>Show swept tasks ({done.length - visible.length})</button>}
         {visible.length > 8 && <button className="quiet gapt" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Show fewer' : `Show all ${visible.length}`}</button>}</section></div>
-    {held && <div className="carried" ref={ghost} aria-hidden="true">{emoji(held.t)} {held.t}</div>}
+    {held && <div className="carried" ref={ghost} aria-hidden="true"><Walker action="carry" /><span>{emoji(held.t)} {held.t}</span></div>}
     {ui.open && blocks(ui.sel).some(x => x.id === ui.open) && <Editor key={ui.sel + "/" + ui.open} k={ui.sel} o={blocks(ui.sel).find(x => x.id === ui.open)!} />}
   </div>
 }
