@@ -976,6 +976,9 @@ dialog.paper { width:min(28rem,calc(100vw - 1.25rem)); padding:1.4rem 1.5rem; bo
     text-transform:uppercase; rotate:-9deg; animation:stamp-print .2s .2s both;
   }
 }
+@media (max-width:860px), (hover:none) and (pointer:coarse) {
+  :root:not([data-motion=reduced]) .page-crossing { display:none }
+}
 @keyframes tape-slide { from { width:0% } to { width:100% } }
 @keyframes door-visit { 0%,100% { opacity:0 } 12%,80% { opacity:1 } }
 @keyframes door-run {
