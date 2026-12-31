@@ -169,7 +169,7 @@ export function preview(action: Adjustment, scope: Scope, now: number) {
   const k = action.kind === 'bed' ? action.morning : t
   const waking = action.kind === 'wake' || action.kind === 'bed'
   const dateKeys = scope === 'two' ? [k, add(k, 1)] : [k]
-  const tab = isOff(k) ? 'weekend' : 'weekday'
+  const tab: 'weekday' | 'weekend' = isOff(k) ? 'weekend' : 'weekday'
   const trend = action.kind === 'recover' && sleepWeek(add(t, -6))
   const newNight = (key: string) => waking && dateKeys.includes(key)
     ? key === k ? (action.kind === 'bed' ? action.start : action.sleep[0]) : day(key).nightStart ?? action.up - SLEEP
