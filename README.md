@@ -12,6 +12,7 @@ A Next.js planner for a 9-hours-a-day, 5-days-a-week job. Data is saved in the b
 - `src/lib/store.ts` holds saved data, undo and the 8-hour sleep rule
 - `src/components` has one file per page, plus the landscape, icons and `Art.tsx`, the pictures used in the sideways day
 - `src/lib/routine.ts` builds the first version of a usual day; `src/lib/dial.ts` turns clock hands into times.
+- `src/lib/glance.ts` works out the day ring, the mood weather and the week in three cards. Stats has one question for each tab: Now, Time, Feelings, Rewards, Look back.
 - `src/lib/report.ts` makes the weekly report from the done and missed marks. It is ready on Sunday at 5 pm.
 - `src/lib/quick.ts` lightens a low energy day and picks something for a short gap; `src/lib/sound.ts` makes the focus sounds.
 - `src/lib/dates.ts` holds the calendar facts, adding to a day and moving things between days; `src/lib/scale.ts` keeps short blocks readable in the schedule; `src/components/Sym.tsx` lists the interface icons.
@@ -22,9 +23,12 @@ A Next.js planner for a 9-hours-a-day, 5-days-a-week job. Data is saved in the b
 - `src/lib/thief.ts` and `src/components/Thief.tsx` are the bedtime thief: he turns up when something would run past bedtime and shows the sleep it costs.
 - `src/lib/late.ts` lays the rest of the day out again after a late start or late work, and finds what is still open when you run late. It only proposes. `components/Fix.tsx` is the window that corrects an expense, a price or a bill.
 - `src/lib/known.ts` is the one list of activities the planner recognises by name, with the icon, picture and colour. Add a line there to teach it a new one.
+- `src/lib/grow.ts` holds the list of things that move you forward (resume, portfolio, projects, study) and suggests the most neglected ones when time is free.
 - `src/lib/early.ts` works out what can move up when something is finished before its time. It asks first, and fixed things and meals stay.
 - `src/lib/trips.ts` gives a trip or festival its own budget. `spends()` in `money.ts` leaves its expenses out, `allSpends()` has everything.
 - `src/lib/free.ts` counts days without spending, and only the ones you confirmed. `src/lib/fund.ts` works out how many months your savings would last.
+- `src/lib/flow.ts` works out the money river, the road to payday and the month story. The Money page is sorted by time: Today, Spent, Coming up, Growing, Insights, Reports.
+- `src/lib/money-insights.ts` finds what stands out in your spending. Each finding has a full sentence and a short look for its card, which turns over on a tap.
 - `src/lib/payday.ts` splits a salary into bills, savings, investing and daily life, and sets the budget of that month. It moves no money.
 - `src/lib/invest.ts` keeps count of what you invested, where and when. You type the values yourself; no prices are looked up.
 - `src/lib/shelf.ts` holds big purchases for 3 days, `src/lib/detective.ts` asks about unused subscriptions, `src/lib/cat.ts` is the cat that lives on your sleep, `src/lib/rain.ts` finds a dry time, and `src/lib/letters.ts` keeps letters to yourself.
@@ -36,7 +40,7 @@ A Next.js planner for a 9-hours-a-day, 5-days-a-week job. Data is saved in the b
 - `src/lib/quit.ts` keeps bad habits, slips and clean streaks; `src/lib/slipped.ts` works out what went wrong with sleep and activities; `src/lib/story.ts` makes the year-end story.
 - `src/lib/kinds.ts` holds the kinds of day (work from home, travel, sick and your own); `src/lib/repeat.ts` reads and places things that come back; `src/lib/leave.ts` counts leave and finds the best days to take off.
 - `src/lib/worklife.ts` is the work-life meter, `src/lib/tidy.ts` the evening tidy up, `src/lib/comic.ts` the month in four panels.
-- `src/lib/tasks.ts` is behind the Tasks page: what waits for a time, small steps, the next 7 days and what is done.
+- `src/lib/tasks.ts` is behind the Tasks page: what waits for a time (sorted into trays by length), small steps, the next 7 days, what is done and the stamp card. The page has one tab for each question: Today, Plan, Repeats, Free time, Done.
 - `src/lib/levels.ts` counts points and decides what the character wears; `src/lib/week.ts` is the Sunday planning session.
 - `src/lib/brief.ts` and `src/lib/sky.ts` make the morning brief (weather from [Open-Meteo](https://open-meteo.com/), free for private use, no key; only the city you typed is sent).
 - `src/lib/honest.ts` learns how long things really take; `src/lib/patterns.ts` finds what goes together, and stays quiet unless it is clear.

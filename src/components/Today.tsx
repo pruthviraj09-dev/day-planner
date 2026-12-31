@@ -43,6 +43,7 @@ import { Tidy } from './Tidy'
 import { toTidy } from '@/lib/tidy'
 import { LeftAsk, WorkWarn } from './WorkLife'
 import { ComicReady } from './Comic'
+import { GrowAsk } from './Grow'
 import { Goals, PlanReady } from './PlanWeek'
 import { StoryReady } from './Story'
 import { Timeline } from './Timeline'
@@ -79,6 +80,7 @@ export function Today() {
           {isT && <div className="row gapt">
             <button className="main" onClick={() => setUI({ focus: true })}><Sym n="focus" />Focus</button><Late />
           </div>}
+          {isT && !cur && <GrowAsk />}
         </section>
         <section className="panel stops">
           <div className="head"><h2>{isT ? 'Up next' : 'Schedule'}</h2><button className="quiet" onClick={revealSchedule}>See all</button></div>

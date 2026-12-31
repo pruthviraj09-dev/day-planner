@@ -10,7 +10,7 @@ import { Sym } from './Sym'
 export function HonestAsk({ k }: { k: string }) {
   const o = askTime(k, nowMin()); if (!o) return null; const m = o.z - o.a
   return <section className="strip"><Me p="wink" className="face" /><p><b>How long did “{o.t}” take?</b><span className="soft">You planned {span(m)}. A few answers and I know your real times.</span></p>
-    <div className="row lens">{[...choices(m), m].sort((a, b) => a - b).map(x => <button key={x} onClick={() => { answer(k, o.id, x); if (x === m) cheer('Exactly as planned. You know yourself! 🎯', 'ok') }}>{x === m ? `${span(x)}, as planned` : span(x)}</button>)}<button onClick={() => answer(k, o.id, null)}>Skip</button><button onClick={() => { change(() => setPrefs({ honest: false }), 'I will not ask this again. You can switch it on under Stats, Patterns.') }}>Stop asking</button></div></section>
+    <div className="row lens">{[...choices(m), m].sort((a, b) => a - b).map(x => <button key={x} onClick={() => { answer(k, o.id, x); if (x === m) cheer('Exactly as planned. You know yourself! 🎯', 'ok') }}>{x === m ? `${span(x)}, as planned` : span(x)}</button>)}<button onClick={() => answer(k, o.id, null)}>Skip</button><button onClick={() => { change(() => setPrefs({ honest: false }), 'I will not ask this again. You can switch it on under Stats, Time.') }}>Stop asking</button></div></section>
 }
 function Fix({ x }: { x: Truth }) {
   const f = fitted(x)

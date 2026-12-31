@@ -43,9 +43,9 @@ function index(): Result[] {
   if (!prefs().privateMoney) {
     for (const s of allSpends()) r.push({id:'spend:'+s.id,title:s.t,kind:'Money',detail:when(s.k)+' · '+money(s.p),keywords:dateWords(s.k),href:'/money',action:()=>setUI({moneyTab:'spend',fix:{kind:'spend',id:s.id}})})
     for (const b of [...running(false),...running(true)]) r.push({id:'bill:'+b.id,title:b.t,kind:'Money',detail:(b.sub?'Subscription':'Bill')+' · '+when(next(b)!.k),href:'/money',action:()=>setUI({moneyTab:'bills',moneyTarget:'bill-'+b.id})})
-    for (const b of buys()) r.push({id:'buy:'+b.id,title:b.t,kind:'Money',detail:'Shopping · '+b.m,href:'/money',action:()=>setUI({moneyTab:'spend',fix:{kind:'buy',id:b.id}})})
+    for (const b of buys()) r.push({id:'buy:'+b.id,title:b.t,kind:'Money',detail:'Shopping · '+b.m,href:'/money',action:()=>setUI({moneyTab:'bills',fix:{kind:'buy',id:b.id}})})
     for (const h of holdings()) r.push({id:'holding:'+h.id,title:h.t,kind:'Money',detail:'Investment',href:'/money',action:()=>setUI({moneyTab:'invest',moneyTarget:'hold-'+h.id})})
-    for (const trip of trips()) r.push({id:'trip:'+trip.id,title:trip.t,kind:'Money',detail:'Trip or festival · '+when(trip.from),href:'/money',action:()=>setUI({moneyTab:'spend',moneyTarget:'trip-'+trip.id})})
+    for (const trip of trips()) r.push({id:'trip:'+trip.id,title:trip.t,kind:'Money',detail:'Trip or festival · '+when(trip.from),href:'/money',action:()=>setUI({moneyTab:'invest',moneyTarget:'trip-'+trip.id})})
   }
   return r
 }

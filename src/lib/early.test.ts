@@ -23,7 +23,7 @@ test('a long pause was left free on purpose, and a quick finish keeps five minut
 })
 test('asks only for the thing of right now, with time to spare', () => {
   const o = DAY()[0]; expect([1079, 1080, 1130, 1131, 1200].map(n => isEarly(o, n))).toEqual([false, true, true, false, false]); expect(isEarly(b('Work', 540, 1080), 900)).toBe(false)
-  expect(early()).toBeNull(); setUI({ early: { k, id: 'Study' } }); expect(early()).toMatchObject({ spare: 40, gap: 40, pick: undefined }); setLater([{ id: 'l', t: 'Fix the lamp', m: 30 }]); expect(early()!.pick).toMatchObject({ t: 'Fix the lamp', m: 30 })
+  expect(early()).toBeNull(); setUI({ early: { k, id: 'Study' } }); expect(early()).toMatchObject({ spare: 40, gap: 40, pick: { from: 'grow' } }); setLater([{ id: 'l', t: 'Fix the lamp', m: 30 }]); expect(early()!.pick).toMatchObject({ t: 'Fix the lamp', m: 30 })
   vi.setSystemTime(new Date(2027, 0, 9, 18, 51)); expect(early()).toBeNull(); vi.setSystemTime(new Date(2027, 0, 9, 18, 20)); setDay(k, DAY().map(x => ({ ...x, d: false }))); expect(early()).toBeNull()
 })
 test('reminders follow, and undo puts everything back', () => {

@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore, useRef } from 'react'
 import { nowMin, span, today, type Block } from '@/lib/time'
 import { prefs, blocks, change, cheer, day, patchDay, say, setDay, setMissed, setUI, ui } from '@/lib/store'
 import { rowCheer } from '@/lib/track'
@@ -78,3 +78,13 @@ export function begin(o: Block) {
 export const useUnit = () => useSyncExternalStore(f => { addEventListener('resize', f); return () => removeEventListener('resize', f) }, () => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16, () => 1)
 /** On a phone the row of tabs scrolls: keep the chosen one in sight. */
 export const useTabs = (tab: string) => useEffect(() => { const b = document.querySelector<HTMLElement>('.tabs [aria-pressed=true]'), r = b?.parentElement; if (b && r) r.scrollTo({ left: b.offsetLeft - r.offsetLeft - (r.clientWidth - b.offsetWidth) / 2, behavior: prefs().reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }) }, [tab])
+/** On a phone a swipe sideways goes to the next tab. Things that scroll sideways themselves are left alone. */
+export function useTabSwipe<T extends string>(tabs: readonly T[], tab: T, go: (t: T) => void) {
+  const from = useRef<[number, number] | null>(null)
+  return {
+    onTouchStart: (e: React.TouchEvent) => { const t = e.touches[0]; from.current = e.touches.length > 1 || (e.target as Element).closest('input,select,textarea,dialog,.tabs,.mroad,.plot,.calgrid,.pixels,.tasklist,.grab,table') ? null : [t.clientX, t.clientY] },
+    onTouchEnd: (e: React.TouchEvent) => { const a = from.current, t = e.changedTouches[0]; from.current = null; if (!a) return
+      const x = t.clientX - a[0], y = t.clientY - a[1]; if (Math.abs(x) < 80 || Math.abs(x) < Math.abs(y) * 2.5) return
+      const to = tabs[tabs.indexOf(tab) + (x < 0 ? 1 : -1)]; if (to) go(to) },
+  }
+}

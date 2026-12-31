@@ -1,6 +1,7 @@
 import { add, clock, nowMin, sort, span, today, uid, type Block } from './time'
 import { bed, blocks, day, later, patchDay, setDay, setLater, stored, ui, wake, type Later } from './store'
 import { isRep } from './repeat'
+import { fitting, growKey } from './grow'
 import { APPT, carve, cat, DAYTIME, EASY, FIXED, JOB, onDay, protectedBlock, shove } from './engine'
 
 /* ---------- low energy day: keep the essentials, let the rest wait ---------- */
@@ -29,7 +30,7 @@ export function restore() {
 }
 
 /* ---------- "I have 20 minutes" ---------- */
-export type Pick = { from: 'list' | 'day' | 'idea'; t: string; m: number; why: string; id?: string; left?: number }
+export type Pick = { from: 'list' | 'day' | 'idea' | 'grow'; t: string; m: number; why: string; id?: string; left?: number }
 // Work may contain a short, explicitly selected desk break; a just-completed activity can release its unused tail.
 const guarded = (o: Block, k: string, released = ui.early?.k === k ? ui.early.id : undefined) => protectedBlock(o) && !(JOB.test(o.t) && !APPT.test(o.t) && !o.d && !o.x && !o.n) && !(o.d && released === o.id)
 const IDEAS: [string, number][] = [['Short walk', 15], ['Tidy one corner', 10], ['Call someone you miss', 15], ['Read', 20], ['Stretch', 5]], DESK: [string, number][] = [['Clear your inbox', 15], ['Plan tomorrow', 10], ['Short walk', 10], ['Stretch', 5]]
@@ -46,6 +47,7 @@ export function picks(mins: number): { room: number; next?: Block; list: Pick[] 
     ...fit.map((i): Pick => ({ from: 'list', id: i.id, t: i.t, m: i.m, why: i.from ? 'Left over from an earlier day. It fits now.' : 'From your waiting list. It fits now.' })),
     ...soon.map((o): Pick => ({ from: 'day', id: o.id, t: o.t, m: o.z - o.a, why: `Planned for ${clock(o.a)}. Do it now and have that time free.` })),
     ...big.map((i): Pick => ({ from: 'list', id: i.id, t: i.t, m: room, left: i.m - room, why: `A start on it. ${span(i.m - room)} stays on your list.` })),
+    ...(desk || day(k).low ? [] : fitting(room)).map((x): Pick => ({ from: 'grow', id: x.id, t: x.t, m: x.now, why: x.next ? `First step: ${x.next}.` : 'It moves you forward, a little at a time.' })),
     ...(desk ? DESK : IDEAS).filter(([t]) => !b.some(o => o.t === t && !o.d)).map(([t, m]): Pick => ({ from: 'idea', t, m: Math.min(m, room), why: 'Not on your list, just a good use of a short gap.' }))] }
 }
 /** Puts the pick on today's schedule from this minute and returns its block. */
@@ -56,7 +58,7 @@ export function startPick(p: Pick, released?: string): Block | null {
   // what is on now makes room; what follows slides later if it can, or gets shorter
   if (p.from === 'day' && !was || p.from === 'list' && !later().some(i => i.id === p.id) || z > Math.min(1440, bed(k))) return null
   const rest = all.filter(o => o !== was).flatMap(o => o.a < now && o.z > now ? o.d || o.x ? [{ ...o, z: now }] : carve([o], now, z) : [o])
-  const mine: Block = was ? { ...was, a: now, z } : { id: uid(), taskId: p.from === 'list' ? later().find(i => i.id === p.id)?.taskId ?? p.id : undefined, a: now, z, t: p.t, n: 1 }
+  const mine: Block = was ? { ...was, a: now, z } : { id: uid(), taskId: p.from === 'list' ? later().find(i => i.id === p.id)?.taskId ?? p.id : p.from === 'grow' && p.id ? growKey(p.id) : undefined, a: now, z, t: p.t, n: 1 }
   setDay(k, unique([...(shove(rest, now, p.m, Math.min(1440, bed(k)))?.b ?? carve(rest, now, z)), mine]))
   if (p.from === 'list') setLater(later().flatMap((i): Later[] => i.id !== p.id ? [i] : p.left ? [{ ...i, m: p.left }] : []))
   return mine

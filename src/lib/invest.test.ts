@@ -26,8 +26,8 @@ test('warns from your own numbers', () => {
   setEnd(h('Bank').id, '2027-01-24'); value(h('Fund').id, 16000); expect(alerts().map(a => a.t)).toEqual(['Bank ends in 5 days', 'Fund is down 20%', '83% of your eggs are in one basket'])
   setEnd(h('Bank').id, '2027-01-18'); expect(alerts()[0].t).toBe('Bank has ended'); vi.setSystemTime(new Date(2027, 3, 1, 10)); expect(alerts().some(a => a.t === 'How is Fund doing?')).toBe(true)
 })
-test('reminds on the monthly day until something went in', () => {
-  invest('Fund', 'fund', 5000, '2026-12-05'); setHabit(h('Fund').id, { day: 31, p: 5000 }); expect(thirsty()).toEqual([]); expect(upcoming().some(r => r.id.includes(':water'))).toBe(false)
+test('reminds on the monthly day, already planned weeks ahead, until something went in', () => {
+  invest('Fund', 'fund', 5000, '2026-12-05'); setHabit(h('Fund').id, { day: 31, p: 5000 }); expect(thirsty()).toEqual([]); expect(upcoming().filter(r => r.id.includes(':water')).map(r => r.id.slice(0, 10))).toEqual(['2027-01-31'])
   vi.setSystemTime(new Date(2027, 0, 28, 10)); expect(upcoming().find(r => r.id.includes(':water'))).toMatchObject({ id: expect.stringMatching(/^2027-01-31/), url: '/money' })
   vi.setSystemTime(new Date(2027, 1, 28, 10)); expect(thirsty()).toHaveLength(1); expect(tree().dry).toBe(true); snooze(h('Fund').id, '2027-03-03'); expect(thirsty()).toEqual([])
   vi.setSystemTime(new Date(2027, 2, 31, 10)); expect(thirsty()).toHaveLength(1); move(h('Fund').id, 5000); expect(thirsty()).toEqual([])

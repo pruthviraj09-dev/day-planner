@@ -29,7 +29,7 @@ export function PigCard() {
     <div className="pigside"><div className="head"><h2 className="with"><Sym n="coins" size={24} />Piggy bank</h2>{p.goal > 0 && !edit && <button className="quiet" onClick={() => setEdit(true)}>Change goal</button>}</div>
       <p><strong className="big">{money(p.sum)}</strong>{p.goal > 0 && ` of ${money(p.goal)}${p.t ? ` for ${p.t}` : ''}`}</p>
       {p.full ? <div className="row"><button className="main" onClick={() => setUI({ smash: 'open' })}>🔨 Smash it open</button></div>
-        : <p className="soft">{p.sum ? `${from}.${p.goal ? ` ${money(left)} to go.` : ''}` : budget ? 'It fills up when you skip something, or stay under your daily amount.' : 'It fills up when you skip something. Set a budget above, and days under your daily amount count too.'}</p>}
+        : <p className="soft">{p.sum ? `${from}.${p.goal ? ` ${money(left)} to go.` : ''}` : budget ? 'It fills up when you skip something, or stay under your daily amount.' : 'It fills up when you skip something. Set a budget under Spent, and days under your daily amount count too.'}</p>}
       {(!p.goal || edit) && <Goal key={String(edit)} t={edit ? p.t : ''} n={edit ? p.goal : 0} done={() => setEdit(false)} />}
       {p.ask && <div className="pigask"><span>Nothing noted for yesterday.</span><button className="quiet" onClick={() => { change(() => patchDay(p.ask!, { noSpend: true }), 'Yesterday counts as a day without spending.'); cheer('A free day. The pig loves those. 🐷', 'money') }}>I spent nothing</button></div>}
       <SkipForm />

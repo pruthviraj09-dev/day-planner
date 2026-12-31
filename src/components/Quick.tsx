@@ -29,11 +29,12 @@ function Low({ b, close }: { b: Block[]; close: () => void }) {
       cheer(`${r.moved.length ? `${r.moved.map(o => o.t).join(', ')} moved to another day. ` : ''}Only the essentials today. Be kind to yourself. 💛`)
     }}><Sym n="low" />Lighten my day</button><button className="quiet" onClick={close}>Cancel</button></div></section>
 }
-function Gap({ close }: { close: () => void }) {
+/** What fits in the time you have. Without `close` it is a card that stays, and starting something goes to Today. */
+export function Gap({ close, started }: { close?: () => void; started?: () => void }) {
   const [mins, setMins] = useState(20), [i, setI] = useState(0), r = picks(mins), p = r.list[i % (r.list.length || 1)]
   return <section className="card"><div className="row" role="group" aria-label="How long do you have?">{[10, 20, 30, 45, 60].map(m => <button key={m} className="quiet" aria-pressed={m === mins} onClick={() => { setMins(m); setI(0) }}>{span(m)}</button>)}</div>
     {p ? <div className="pick" aria-live="polite"><Icon t={p.t} size={34} /><div><h2>{p.t}, {span(p.m)}</h2><p>{p.why}{r.room < mins && r.next ? ` You have ${span(r.room)} before ${r.next.t}.` : ''}</p></div></div>
       : <p className="gapt">{r.next && r.next.a - nowMin() < 5 ? `${r.next.t} starts at ${clock(r.next.a)}. Take a breath until then.` : 'It is time for bed. Everything else can wait until tomorrow.'}</p>}
-    <div className="row gapt">{p && <button className="main" onClick={() => { let o: Block | null = null; close(); change(() => { o = startPick(p) }, `${p.t} added from now.`); if (o) begin(o); else say('That time is no longer free.') }}><Sym n="play" />Start now</button>}
-      {r.list.length > 1 && <button className="quiet" onClick={() => setI(i + 1)}><Sym n="magic" />Something else</button>}<button className="quiet" onClick={close}>Close</button></div></section>
+    <div className="row gapt">{p && <button className="main" onClick={() => { let o: Block | null = null; close?.(); change(() => { o = startPick(p) }, `${p.t} added from now.`); if (o) { begin(o); started?.() } else say('That time is no longer free.') }}><Sym n="play" />Start now</button>}
+      {r.list.length > 1 && <button className="quiet" onClick={() => setI(i + 1)}><Sym n="magic" />Something else</button>}{close && <button className="quiet" onClick={close}>Close</button>}</div></section>
 }

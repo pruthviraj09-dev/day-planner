@@ -68,3 +68,13 @@ export function notDone(x: Did) {
   if (x.b) return setDay(x.k, blocks(x.k).map(o => o.id === x.id ? { ...o, d: false } : o))
   patchDay(x.k, { did: (day(x.k).did ?? []).filter(d => d.id !== x.id) }); setLater([...later(), { id: uid(), taskId: x.taskId ?? x.id, t: x.t, m: x.m }])
 }
+
+/* ---------- the page, sorted ---------- */
+export type Tray = { id: 'quick' | 'mid' | 'big'; name: string; l: Later[]; m: number }
+/** What waits, by how long it takes. What is left from an earlier day comes first in its tray. */
+export function trays(l: Later[] = later()): Tray[] {
+  const of = (i: Later): Tray['id'] => i.m <= 15 ? 'quick' : i.m < 60 ? 'mid' : 'big'
+  return ([['quick', 'Quick wins'], ['mid', 'Under an hour'], ['big', 'Big ones']] as const).map(([id, name]) => { const x = l.filter(i => of(i) === id); return { id, name, l: [...x.filter(i => i.from), ...x.filter(i => !i.from)], m: x.reduce((s, i) => s + i.m, 0) } }).filter(x => x.l.length)
+}
+/** The last days as a card with stamps, oldest first. */
+export const stamps = (n = 7) => { const l = doneLately(n); return Array.from({ length: n }, (_, i) => { const k = add(today(), i - n + 1); return { k, n: l.filter(x => x.k === k).length } }) }

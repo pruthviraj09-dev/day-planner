@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { addTask, board, doneEarly, doneLater, doneLately, editLater, freshSteps, further, notDone, placeOn, renameSteps, setSteps, steps, toList } from './tasks'
+import { addTask, board, doneEarly, doneLater, doneLately, editLater, freshSteps, further, notDone, placeOn, renameSteps, setSteps, stamps, steps, toList, trays } from './tasks'
 import { blocks, change, day, EXAMPLE, later, patchDay, reset, setDay, undo } from './store'
 import { addRep } from './repeat'
 import { points } from './levels'
@@ -11,9 +11,11 @@ const clean = (k: string) => { const b = blocks(k); for (let i = 1; i < b.length
 beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('window', globalThis); vi.setSystemTime(new Date(2027, 0, 4, 6)); reset({ plan: { ...EXAMPLE, from: '2026-12-01' } }) })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
-test('a task waits, unless its text says when', () => {
+test('a task waits, unless its text says when and that time is free', () => {
   expect(addTask('Plan the trip 1 hour')).toBeNull(); expect(later()).toMatchObject([{ t: 'Plan the trip', m: 60 }])
-  expect(addTask('Dentist tomorrow 7pm')).toMatchObject({ k: tue, a: 1140 }); expect(addTask('Call mom tomorrow')).toMatchObject({ k: tue }); expect(later()).toHaveLength(1); clean(tue)
+  expect(addTask('Dentist tomorrow 9:15pm 30 min')).toMatchObject({ k: tue, a: 1275 }); expect(addTask('Call mom tomorrow')).toMatchObject({ k: tue }); expect(later()).toHaveLength(1); clean(tue)
+  // 7pm is dinner: nothing is pushed aside, it waits with its time remembered
+  expect(addTask('Haircut tomorrow 7pm')).toBeNull(); expect(later()[1]).toMatchObject({ t: 'Haircut', timing: { k: tue, start: 1140 } }); expect(get(tue, 'Cook dinner')).toMatchObject({ a: 1140 }); clean(tue)
 })
 test('put on a day, moved back to the list, and undone in one step', () => {
   addTask('Plan the trip 30 min'); const i = later()[0]; let o: any; change(() => { o = placeOn(i, tue) }, ''); expect(o.k).toBe(tue); expect(later()).toHaveLength(0); expect(get(tue, 'Plan the trip')).toMatchObject({ n: 1 }); clean(tue)
@@ -21,9 +23,10 @@ test('put on a day, moved back to the list, and undone in one step', () => {
   change(() => { placeOn(later()[0], tue) }, ''); undo(); expect(later()).toHaveLength(1); expect(placeOn(later()[0], '2027-01-03')).toBeNull()
 })
 test('no room: it stays on the list', () => { addTask('Huge thing'); editLater(later()[0].id, { m: 1200 }); expect(placeOn(later()[0], tue)).toBeNull(); expect(later()).toHaveLength(1) })
-test('steps follow the task through a new name, and start open the next time', () => {
-  addTask('Plan trip'); setSteps('Plan trip', [{ id: 'a', t: 'Book train', d: true }, { id: 'b', t: 'Pack' }]); editLater(later()[0].id, { t: 'Goa trip' }); expect(later()[0].t).toBe('Goa trip'); expect(steps('Plan trip')).toEqual([]); expect(steps('goa TRIP')).toHaveLength(2)
-  placeOn(later()[0], tue); expect(steps(get(tue, 'Goa trip')!.t).filter(s => s.d)).toHaveLength(1); freshSteps('Goa trip'); expect(steps('Goa trip').some(s => s.d)).toBe(false)
+test('steps belong to the task, through a new name and onto its day, and start open the next time', () => {
+  addTask('Plan trip'); const id = later()[0].taskId ?? later()[0].id; setSteps('Plan trip', [{ id: 'a', t: 'Book train', d: true }, { id: 'b', t: 'Pack' }], id); editLater(later()[0].id, { t: 'Goa trip' }); expect(later()[0].t).toBe('Goa trip'); expect(steps('Goa trip', id)).toHaveLength(2); expect(steps('Goa trip')).toEqual([])
+  placeOn(later()[0], tue); const o = get(tue, 'Goa trip')!; expect(steps(o.t, o.taskId).filter(s => s.d)).toHaveLength(1)
+  setSteps('Goa trip', [{ id: 'a', t: 'Book train', d: true }]); freshSteps('Goa trip'); expect(steps('Goa trip')).toEqual([{ id: 'a', t: 'Book train' }])
   setSteps('Other', [{ id: 'c', t: 'x' }]); renameSteps('Goa trip', 'Other'); expect(steps('Other')).toMatchObject([{ t: 'x' }]); setSteps('Other', []); expect(steps('Other')).toEqual([])
 })
 test('done from the list and done early count, and can be opened again', () => {
@@ -41,4 +44,12 @@ test('steps and finished tasks from two devices come together', () => {
   const base = { items: { trip: [{ id: 'a', t: 'Train' }] } }, m = mergeDoc('steps', base, { items: { trip: [{ id: 'a', t: 'Train', d: true }] } }, { items: { trip: [{ id: 'a', t: 'Train' }, { id: 'b', t: 'Hotel' }], move: [{ id: 'c', t: 'Boxes' }] } })
   expect(m.items.trip).toEqual([{ id: 'a', t: 'Train', d: true }, { id: 'b', t: 'Hotel' }]); expect(m.items.move).toHaveLength(1)
   expect(mergeDoc('d-' + mon, {}, { did: [{ id: '1', t: 'A', m: 5 }] }, { did: [{ id: '2', t: 'B', m: 5 }] }).did).toHaveLength(2); expect(day(mon).did).toBeUndefined()
+})
+test('waiting tasks are sorted into trays by length, leftovers first, and empty trays are left out', () => {
+  const l = [{ id: 'a', t: 'A', m: 60 }, { id: 'b', t: 'B', m: 15 }, { id: 'c', t: 'C', m: 10, from: mon }] as Parameters<typeof trays>[0]
+  expect(trays(l).map(x => [x.id, x.m, x.l!.map(i => i.id)])).toEqual([['quick', 25, ['c', 'b']], ['big', 60, ['a']]]); expect(trays([])).toEqual([])
+})
+test('the stamp card counts what was done on each day', () => {
+  addTask('Plan the trip 1 hour'); addTask('Call mom 10 min'); later().slice().forEach(doneLater)
+  const s = stamps(); expect(s).toHaveLength(7); expect(s[6]).toEqual({ k: mon, n: 2 }); expect(s.slice(0, 6).every(x => !x.n)).toBe(true)
 })

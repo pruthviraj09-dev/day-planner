@@ -36,7 +36,10 @@ test('is placed on its days, can be moved off one, and goes when removed', () =>
   setDay(wed, blocks(wed).filter(b => b.t !== 'Clean the fan')); setHolidays({ [wed]: 'Day' }); expect(get(wed, 'Clean the fan')).toBeUndefined(); expect(get(next, 'Clean the fan')).toBeTruthy()
   dropRep(reps()[0].id); expect(get(next, 'Clean the fan')).toBeUndefined()
 })
-test('keeps its time when it has one', () => { addRep({ t: 'Bins', m: 10, every: 1, unit: 'week', days: [2], from: mon, start: 1160 }); expect(get('2027-01-05', 'Bins')!.a).toBe(1160) })
+test('keeps its time when that is free, and takes free time when it is not', () => {
+  addRep({ t: 'Bins', m: 10, every: 1, unit: 'week', days: [2], from: mon, start: 1280 }); expect(get('2027-01-05', 'Bins')!.a).toBe(1280)
+  addRep({ t: 'Post', m: 10, every: 1, unit: 'week', days: [2], from: mon, start: 1160 }); const o = get('2027-01-05', 'Post')!, b = blocks('2027-01-05'); expect(o.a).not.toBe(1160); expect(b.some(x => x.id !== o.id && x.a < o.z && x.z > o.a)).toBe(false); expect(get('2027-01-05', 'Cook dinner')).toMatchObject({ a: 1140 })
+})
 test('not done: waits for a new time once; done or moved: does not', () => {
   addRep({ t: 'Clean the fan', m: 30, every: 1, unit: 'week', days: [1], from: mon }); addRep({ t: 'Stretch it', m: 10, every: 1, unit: 'day', from: mon })
   at(5, 8); roll(); expect(later().map(l => l.t)).toEqual(['Clean the fan']); roll(); expect(later()).toHaveLength(1); setLater([]); roll(); expect(later()).toHaveLength(0)

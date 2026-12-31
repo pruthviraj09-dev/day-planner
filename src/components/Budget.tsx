@@ -2,12 +2,13 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { fmt, today } from '@/lib/time'
-import { change } from '@/lib/store'
+import { change, setUI } from '@/lib/store'
 import { useStore } from '@/lib/use-store'
 import { CATS, categories, catFace, catName, catOf, forecast, room, safe, setCat, setLimit, type Cat, type Point, type Row } from '@/lib/budget'
 import { lastDay, monthOf } from '@/lib/buy'
 import { money } from '@/lib/money'
 import type { Entry } from '@/lib/review'
+import { Wallet } from './MoneyFlow'
 import { WhatIf } from './WhatIf'
 import { Sym } from './Sym'
 
@@ -17,8 +18,8 @@ const short = (k: string) => fmt(k, { day: 'numeric', month: 'short' }), digits 
 export function SafeCard() {
   const s = safe(), over = s.now < 0, broke = s.left + s.used < 0
   if (!s.budget) return <section className="panel safe"><h2 className="with"><Sym n="money" size={24} />Safe to spend today</h2><p className="soft">Set a budget for the month and I will tell you what you can spend each day.</p>
-    <button className="main" onClick={() => document.getElementById('month-budget')?.focus()}>Set a budget</button></section>
-  return <section className="panel safe"><h2 className="with"><Sym n="money" size={24} />Today’s money</h2>
+    <button className="main" onClick={() => setUI({ moneyTab: 'spend', moneyTarget: 'month-budget' })}>Set a budget</button></section>
+  return <section className="panel safe walletcard"><h2 className="with"><Sym n="money" size={24} />Today’s money</h2><Wallet />
     <div className={over || broke ? 'daybar hot' : 'daybar'} role="img" aria-label={`${money(s.used)} of ${money(s.share)} used`}><i style={{ width: `${s.share > 0 ? Math.min(100, s.used / s.share * 100) : s.used ? 100 : 0}%` }} /></div>
     <p>{broke ? `This month is ${money(-s.left)} over budget.` : over ? `You are ${money(-s.now)} over today’s ${money(s.share)}.` : s.used ? `${money(s.used)} of today’s ${money(s.share)} is used.` : 'Nothing spent yet today.'}{!broke && s.later != null && s.used > 0 ? ` From tomorrow it is ${money(s.later)} a day.` : ''}</p>
     <details><summary>How I worked it out</summary><ul className="plain sums">
