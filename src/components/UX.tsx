@@ -4,7 +4,7 @@ import { prefs, setPrefs } from '@/lib/store'
 
 export const dashboardSections = [
   ['scene', 'Town or day cards'], ['overview', 'Right now and up next'], ['companion', 'Companion and progress'],
-  ['planning', 'Quick planning'], ['schedule', 'Schedule'], ['tracking', 'Daily tracking']
+  ['energy', 'Sleep & Energy'], ['planning', 'Quick planning'], ['schedule', 'Schedule'], ['tracking', 'Daily tracking']
 ] as const
 export type DashboardId = typeof dashboardSections[number][0]
 const label = (id: DashboardId) => dashboardSections.find(x => x[0] === id)![1]

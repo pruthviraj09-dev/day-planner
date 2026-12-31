@@ -1,7 +1,7 @@
 /* Background sounds made in the browser from filtered noise, so there is nothing to download. */
 export type Sound = '' | 'rain' | 'waves' | 'hum'
 let ctx: AudioContext | null = null, out: GainNode | null = null, live: AudioScheduledSourceNode[] = []
-const audio = () => { ctx ??= new AudioContext(); if (ctx.state === 'suspended') void ctx.resume(); return ctx }
+const audio = () => { ctx ??= new AudioContext(); if (ctx.state === 'suspended') void ctx.resume().catch(() => {}); return ctx }
 function noise(c: AudioContext, brown: boolean) {
   const n = c.sampleRate * 6, fade = Math.floor(c.sampleRate * .5), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0), raw = new Float32Array(n + fade); let last = 0
   for (let i = 0; i < n + fade; i++) { const w = Math.random() * 2 - 1; last = (last + .02 * w) / 1.02; raw[i] = brown ? last * 3.5 : w }
@@ -19,6 +19,8 @@ export function play(kind: Sound, vol: number) {
   g.connect(c.destination); s.start()
 }
 export function volume(kind: Sound, vol: number) { if (ctx && out) out.gain.setTargetAtTime(vol * (kind === 'rain' ? .12 : .6), ctx.currentTime, .1) }
+/** Unlock the reminder audio during the user's Start nap gesture, without playing sound. */
+export function prepareChime() { try { const c = audio(); if (c.state === 'suspended') void c.resume().catch(() => {}) } catch { /* audio is optional */ } }
 export function chime() {
   const c = audio(); [523, 659, 784].forEach((hz, i) => { const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * .22; o.frequency.value = hz; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + 1.4); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 1.5) })
 }

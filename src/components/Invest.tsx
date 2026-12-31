@@ -5,6 +5,7 @@ import { change, cheer } from '@/lib/store'
 import { money } from '@/lib/money'
 import { alerts, dropHolding, dropMove, gain, holdings, invest, invested, KINDS, later, move, nth, passed, putIn, setEnd, setHabit, snooze, takenOut, thirsty, tree, value, worth, type Alert, type Holding, type Kind } from '@/lib/invest'
 import { Me } from './Me'
+import { Standing } from './Walker'
 import { TreePic } from './Tree'
 import { Sym } from './Sym'
 
@@ -31,7 +32,7 @@ function praise(before: number, p: number) { const x = passed(before, p); cheer(
 const water = (h: Holding) => { const before = tree().total, p = h.monthly!.p; change(() => move(h.id, p), `${money(p)} added to ${h.t}.`); praise(before, p) }
 function Garden() {
   const t = tree()
-  return <section className="panel garden"><div className="treeplot"><Me p={t.dry ? 'sad' : t.stage > 3 ? 'adore' : 'gardener'} /><TreePic /></div><div className="pigside"><h2>Your money tree</h2><p><strong className="big">{t.name}</strong></p>
+  return <section className="panel garden"><div className="treeplot"><Standing p={t.dry ? 'sad' : t.stage > 3 ? 'adore' : 'gardener'} /><TreePic /></div><div className="pigside"><h2>Your money tree</h2><p><strong className="big">{t.name}</strong></p>
     <p className="soft">{t.stage === 0 ? 'Note your first investment and it starts to grow.' : `${t.months} ${t.months === 1 ? 'month' : 'months'} watered${t.streak > 1 ? `, ${t.streak} in a row` : ''}.${t.grow ? ` It grows again after ${t.grow - t.months} more.` : ' It cannot get any bigger. Look at it shine.'}`} Small amounts count just as well.</p>
     {t.total > 0 && t.to && <><div className="branch" role="img" aria-label={`${Math.round(t.part * 100)}% of the way to ${money(t.to)}`}><i style={{ width: `${Math.max(3, t.part * 100)}%` }} /></div><p className="soft">{money(t.to - t.total)} more until {money(t.to)} planted.</p></>}</div></section>
 }

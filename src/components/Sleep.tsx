@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { clock, nowMin, span, SLEEP } from '@/lib/time'
 import { cheer, patchDay, say, setUI } from '@/lib/store'
-import { askSleep, night, planned, setSleep, sleepFaults, sleepWeek, taskFaults, weekdayShort } from '@/lib/slipped'
+import { askSleep, night, scheduledSleep, setSleep, sleepFaults, sleepWeek, taskFaults, weekdayShort } from '@/lib/slipped'
 import { emoji } from './Icon'
 import { Me } from './Me'
 import { Sym } from './Sym'
@@ -13,10 +13,10 @@ const SHORT = 360
 
 /** In the morning: when did you really go to bed and get up? */
 export function SleepAsk({ k }: { k: string }) {
-  const p = planned(k), [edit, setEdit] = useState(false), [bed, setBed] = useState((p[0] + 1440) % 1440), [up, setUp] = useState(p[1]), [face, setFace] = useState('')
+  const p = scheduledSleep(k), [edit, setEdit] = useState(false), [bed, setBed] = useState((p[0] + 1440) % 1440), [up, setUp] = useState(p[1]), [face, setFace] = useState('')
   if (!askSleep(k, nowMin())) return null
-  const n = night(bed % 1440, up), save = (v: [number, number] | null) => {
-    if (!v) return say('Those times do not make a night. Check am and pm.')
+  const n = night(bed % 1440, up, bed % 1440 > up), save = (v: [number, number] | null) => {
+    if (!v || v[1] > nowMin()) return say('Check your sleep times. Your wake time cannot be in the future.')
     setSleep(k, v); const m = v[1] - v[0]
     // up late: the morning can move. A very short night: today can be lighter
     setUI({ shift: v[1] - p[1] >= 15 ? { k, why: 'wake', from: p[1], at: Math.ceil(v[1] / 5) * 5 } : null, tired: m <= SHORT ? { k, m } : null })

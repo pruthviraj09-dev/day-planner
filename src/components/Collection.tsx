@@ -11,6 +11,7 @@ import { goalsOf } from '@/lib/week'
 import { Landscape } from './Landscape'
 import { LevelCard } from './Levels'
 import { Me } from './Me'
+import { Standing } from './Walker'
 import { Pig } from './Piggy'
 import { piggy } from '@/lib/piggy'
 import { shelf } from '@/lib/shelf'
@@ -70,7 +71,7 @@ export function Room() {
       <button className="room-buddy" aria-label="Change your character’s pose" onClick={() => {
         const poses: Pose[] = ['coffee', 'hi', 'game', 'music', 'adore', 'sleepy']
         setActivity(poses[(poses.indexOf(activity) + 1) % poses.length])
-      }}><Me key={activity} p={activity} /></button>
+      }}><Standing key={activity} p={activity} /></button>
       <RoomCat />
       {holdings().length > 0 && <div className="roomtree"><TreePic /></div>}
       {cooling.length > 0 && <div className="coolshelf" aria-label={`Cooling off: ${cooling.map(x => x.t).join(', ')}`}>{cooling.slice(0, 3).map(x => <span key={x.id}>📦</span>)}</div>}
@@ -154,7 +155,7 @@ export function Album({ initial, visit }: { initial: string; visit: (k: string) 
       <button className="quiet" disabled={k.slice(0,7) === today().slice(0,7)} onClick={() => turn(monthIndex + 1)}>Month ›</button></div>
     <article className="postcard" key={k}>
       <Landscape scene={prefs().scene} t={d.focus?.length ? 1100 : 550}>
-        <Me p={face?.[0] ?? (done.length ? poseFor(done[done.length - 1].t) : isOff(k) ? 'holiday' : 'hi')} />
+        <Standing p={face?.[0] ?? (done.length ? poseFor(done[done.length - 1].t) : isOff(k) ? 'holiday' : 'hi')} />
         <strong>{fmt(k, { weekday: 'long', day: 'numeric', month: 'short' })}</strong>
         <p>{face?.[1]} {d.weatherCode != null && words(d.weatherCode).join(' ')}</p>
       </Landscape>

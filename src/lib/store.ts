@@ -1,7 +1,7 @@
 import type { Pose } from './me'
 import type { Late } from './thief'
 import type { Won } from './piggy'
-import { add, date, readDay, readTask, sort, uniqueBlocks, SLEEP, today, type Block, type Task } from './time'
+import { add, date, readDay, readTask, sort, uniqueBlocks, SLEEP, today, nowMin, type Block, type Task } from './time'
 import { carve, onDay } from './engine'
 import type { Basics } from './routine'
 import { mergeDoc, reverseChange, same } from './merge'
@@ -10,11 +10,22 @@ import { due, isRep, reps, type Rep } from './repeat'
 
 export type Later = { id: string; t: string; m: number; text?: string; from?: string; taskId?: string; timing?: Pick<Task, 'k' | 'start' | 'lo' | 'hi'> }
 export type Habit = { id: string; t: string; m: number; days: number[]; when: 'any' | 'morning' | 'evening'; /** the days it had before it was changed, each until that day, oldest first */ was?: { to: string; days: number[] }[] }
-export type Day = { conflicts?: Block[]; resolvedConflicts?: Block[]; weatherCode?: number; memory?: string; /** tasks ticked off that had no place in the day */ did?: { id: string; t: string; m: number; taskId?: string }[]; b?: Block[]; /** the kind of day it was switched to, and what that laid down, see kinds.ts */ tpl?: { id: string; t: string; rest?: boolean; b: Block[] }; /** repeating things taken off this day by hand */ rx?: string[]; /** the minute work really ended; past 1440 is after midnight */ left?: number; /** do not ask about it before this minute */ leftAsk?: number; /** the evening tidy up was put off */ tidy?: boolean; /** by block: how many minutes it really took, see honest.ts */ real?: Record<string, number>; /** already asked how long these took */ timed?: string[]; /** the morning brief was read */ brief?: boolean; /** a Friday that ended with nothing open */ zero?: boolean; /** bad habits given in to, see quit.ts */ bad?: { id: string; n: number; w?: string }[]; /** when you really slept, in minutes from midnight; before it is negative */ slept?: [number, number]; sleepSeen?: boolean; /** by block: the minute it was started and how long it was worked on */ go?: Record<string, [number, number]>; kept?: boolean; h?: string[]; /** 250 ml glasses, from before water was counted in litres */ water?: number; litres?: number; mood?: number; note?: string; big?: string; bigD?: boolean; seen?: boolean; /** the buying reminder was put off for this day */ buySeen?: boolean; billSeen?: boolean; /** said in the evening that nothing was spent */ noSpend?: boolean; /** the payday plan was put off for this day */ payLater?: boolean; /** the minute the phone says that today's money is nearly gone */ near?: number; /** things that may get wet, already asked about */ dry?: string[]; /** answers to "are you on it?": block and minute */ ok?: Record<string, number>; /** no questions before this minute */ hold?: number; /** praise already given */ yay?: string[]; /** times you drifted off */ slip?: { m: number; id: string; t: string; w: string }[]; /** daily things skipped on a low energy day */ low?: Block[]; /** timed work: when it ended, and how many minutes */ focus?: [number, number][] }
+export type Day = {
+  /** A day-specific Sleep & Energy layout, rather than a fresh copy of the routine. */
+  energyAdjusted?: boolean
+  energyApplied?: number
+  energyDeferred?: string[]
+  wakeAt?: number
+  nightStart?: number
+  sleepStart?: number
+  sleepGoal?: number
+  energy?: number
+  nap?: { id: string; end: number; start: number; from?: number }
+  conflicts?: Block[]; resolvedConflicts?: Block[]; weatherCode?: number; memory?: string; /** tasks ticked off that had no place in the day */ did?: { id: string; t: string; m: number; taskId?: string }[]; b?: Block[]; /** the kind of day it was switched to, and what that laid down, see kinds.ts */ tpl?: { id: string; t: string; rest?: boolean; b: Block[] }; /** repeating things taken off this day by hand */ rx?: string[]; /** the minute work really ended; past 1440 is after midnight */ left?: number; /** do not ask about it before this minute */ leftAsk?: number; /** the evening tidy up was put off */ tidy?: boolean; /** by block: how many minutes it really took, see honest.ts */ real?: Record<string, number>; /** already asked how long these took */ timed?: string[]; /** the morning brief was read */ brief?: boolean; /** a Friday that ended with nothing open */ zero?: boolean; /** bad habits given in to, see quit.ts */ bad?: { id: string; n: number; w?: string }[]; /** when you really slept, in minutes from midnight; before it is negative */ slept?: [number, number]; sleepSeen?: boolean; /** by block: the minute it was started and how long it was worked on */ go?: Record<string, [number, number]>; kept?: boolean; h?: string[]; /** 250 ml glasses, from before water was counted in litres */ water?: number; litres?: number; mood?: number; note?: string; big?: string; bigD?: boolean; seen?: boolean; /** the buying reminder was put off for this day */ buySeen?: boolean; billSeen?: boolean; /** said in the evening that nothing was spent */ noSpend?: boolean; /** the payday plan was put off for this day */ payLater?: boolean; /** the minute the phone says that today's money is nearly gone */ near?: number; /** things that may get wet, already asked about */ dry?: string[]; /** answers to "are you on it?": block and minute */ ok?: Record<string, number>; /** no questions before this minute */ hold?: number; /** praise already given */ yay?: string[]; /** times you drifted off */ slip?: { m: number; id: string; t: string; w: string }[]; /** daily things skipped on a low energy day */ low?: Block[]; /** timed work: when it ended, and how many minutes */ focus?: [number, number][] }
 /** A usual day is a list of blocks; text is how the first version saved it. */
 export type Saved = Block[] | string
 export type Routines = { weekday: Block[]; weekend: Block[] }
-export type Plan = { weekday: Saved; weekend: Saved; from: string }
+export type Plan = { weekday: Saved; weekend: Saved; from: string; energyReduction?: Partial<Record<'weekday' | 'weekend', { level: number; count: number }>> }
 export const routine = (v: Saved): Block[] => (typeof v === 'string' ? readDay(v).b : uniqueBlocks(v)).map(b => ({ ...b }))
 export type Prefs = {
   theme?: 'system' | 'light' | 'dark' | 'amoled'
@@ -221,9 +232,19 @@ export function blocks(k: string): Block[] {
   if (!made.has(k)) made.set(k, withHabits(k, usual(k)))
   return made.get(k)!.map(b => ({ ...b }))
 }
-// 8 hours, every night: bedtime is counted back from the next morning's first thing
-export const wake = (k: string) => { const v = [usual(k)[0]?.a, day(k).b?.[0]?.a].filter((x): x is number => x != null && x >= 180); return v.length ? Math.min(...v) : 420 }
-export const bed = (k: string) => wake(add(k, 1)) + 1440 - SLEEP
+// Default to eight hours unless a specific night was planned.
+export const wake = (k: string) => {
+  const d = day(k), override = d.wakeAt
+  if (override != null && Number.isInteger(override) && override >= 0 && override < 1440) return override
+  const v = [usual(k)[0]?.a, d.b?.[0]?.a].filter((x): x is number => x != null && x >= 180 && x < 1440)
+  return v.length ? Math.min(...v) : 420
+}
+export const bed = (k: string) => {
+  const next = add(k, 1)
+  const up = wake(next), start = day(next).nightStart
+  return 1440 + (start != null && Number.isInteger(start) && up - start >= 30 && up - start <= 960 ? start : up - SLEEP)
+}
+export const sleepLength = (k: string) => Math.max(0, 1440 + wake(add(k, 1)) - bed(k))
 
 /* ---------- writing ---------- */
 export function patchDay(k: string, p: Day) {
@@ -239,17 +260,17 @@ export const setLater = (items: Later[]) => put('later', { items: items.map(i =>
 export const setPrefs = (p: Partial<Prefs>) => { const w = prefs().work.join(); put('prefs', { ...prefs(), ...p }); if (p.work && p.work.join() !== w) rebuildAhead() }
 
 /** Adds what comes back by itself: repeating things first, then habits. Nothing starts before `now`. */
-export function withHabits(k: string, b: Block[], now = 0): Block[] {
+export function withHabits(k: string, b: Block[], now = 0, freeOnly = false): Block[] {
   for (const r of reps()) {
-    const id = 'p' + r.id; if (!due(r, k) || day(k).rx?.includes(id) || b.some(x => x.id === id)) continue
+    const id = 'p' + r.id; if (!due(r, k) || day(k).rx?.includes(id) || b.some(x => x.id === id) || freeOnly && day(k).low?.some(x => x.id === id)) continue
     const all = onDay({ t: r.t, m: r.m, k, start: r.start != null && r.start >= now ? r.start : null, lo: Math.max(now, r.lo ?? 0), hi: r.hi ?? 1440 }, k, { from: b, anytime: true, id })
-    const o = all.find(x => x.kind === 'at' && !x.off && !x.replaces) ?? all.find(x => x.kind === 'free') ?? all.find(x => x.kind === 'ease' || x.kind === 'lunch' || x.kind === 'shift')
+    const o = all.find(x => x.kind === 'at' && !x.off && !x.replaces && (!freeOnly || !b.some(y => y.a < x.a + r.m && y.z > x.a))) ?? (freeOnly && r.start != null ? undefined : all.find(x => x.kind === 'free')) ?? (!freeOnly ? all.find(x => x.kind === 'ease' || x.kind === 'lunch' || x.kind === 'shift') : undefined)
     if (o) b = o.b
   }
   for (const h of habits()) {
-    if (!habitDue(h, k) || b.some(x => x.id === 'h' + h.id)) continue
+    if (!habitDue(h, k) || b.some(x => x.id === 'h' + h.id) || freeOnly && day(k).low?.some(x => x.id === 'h' + h.id)) continue
     const [lo, hi] = h.when === 'morning' ? [0, 720] : h.when === 'evening' ? [1020, 1440] : [0, 1440]
-    const o = onDay({ t: h.t, m: h.m, k, start: null, lo: Math.max(lo, now), hi }, k, { from: b, anytime: true, id: 'h' + h.id }).find(x => x.kind === 'free' || x.kind === 'ease')
+    const o = onDay({ t: h.t, m: h.m, k, start: null, lo: Math.max(lo, now), hi }, k, { from: b, anytime: true, id: 'h' + h.id }).find(x => x.kind === 'free' || !freeOnly && x.kind === 'ease')
     if (o) b = o.b
   }
   return b
@@ -258,6 +279,14 @@ export function withHabits(k: string, b: Block[], now = 0): Block[] {
 export function rebuild(k: string) {
   const old = day(k).b
   if (!old) return
+  if (day(k).energyAdjusted || day(k).wakeAt != null || day(k).nap || old.some(o => o.id.startsWith('rest-') && !usual(k).some(u => u.id === o.id))) {
+    const d = day(k), low = d.low ?? []
+    const keep = old.filter(o => o.d || o.x || o.n || (!o.id.startsWith('p') && !o.id.startsWith('h')) ||
+      reps().some(r => 'p' + r.id === o.id && due(r, k)) || habits().some(h => 'h' + h.id === o.id && habitDue(h, k)))
+    const all = d.tpl?.rest ? keep : withHabits(k, keep, k === today() ? Math.max(wake(k), nowMin()) : wake(k), true)
+    patchDay(k, { b: sort(all.filter(o => !low.some(l => l.id === o.id || l.t === o.t && l.a === o.a))) })
+    return
+  }
   const mine = old.filter(b => b.n || b.d || b.x || isRep(b.id) && (b.d || reps().some(r => 'p' + r.id === b.id && due(r, k))) || b.id[0] === 'h' && (b.d || habits().some(h => 'h' + h.id === b.id && habitDue(h, k))))
   let b: Block[] = (day(k).tpl?.b ?? usual(k)).map(x => ({ ...x, d: old.some(o => o.d && o.t === x.t && o.a === x.a) }))
   mine.forEach(x => { b = carve(b, x.a, x.z) })

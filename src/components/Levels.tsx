@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react'
 import { celebrated, has, level, LEVELS, nextLevel, points, RULES, wear, wearing } from '@/lib/levels'
 import { Me } from './Me'
+import { Standing } from './Walker'
 import { Sym } from './Sym'
 
 const nice = (n: number) => n.toLocaleString('en')
@@ -16,5 +17,5 @@ export function LevelCard() {
 }
 export function LevelUp() {
   const ref = useRef<HTMLDialogElement>(null), l = level(); useEffect(() => { ref.current?.showModal() }, [])
-  return <dialog ref={ref} className="lvlup" onCancel={e => { e.preventDefault(); celebrated(false) }}><span className="present" aria-hidden="true">🎁</span><Me p="party" look={l.look} /><p>Level {l.n}</p><h2>{l.name}!</h2><p>You did the work, and he got something new: <b>{l.gift.toLowerCase()}</b>.</p><div className="row"><button className="main" autoFocus onClick={() => celebrated(false)}>Wear it</button><button className="quiet" onClick={() => celebrated(true)}>Keep the old look</button></div></dialog>
+  return <dialog ref={ref} className="lvlup" onCancel={e => { e.preventDefault(); celebrated(false) }}><span className="present" aria-hidden="true">🎁</span><Standing p="party" look={l.look} /><p>Level {l.n}</p><h2>{l.name}!</h2><p>You did the work, and he got something new: <b>{l.gift.toLowerCase()}</b>.</p><div className="row"><button className="main" autoFocus onClick={() => celebrated(false)}>Wear it</button><button className="quiet" onClick={() => celebrated(true)}>Keep the old look</button></div></dialog>
 }

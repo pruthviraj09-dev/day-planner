@@ -1,12 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { nowMin, span, today, type Block } from '@/lib/time'
-import { prefs, blocks, change, cheer, day, patchDay, setDay, setMissed, setUI, ui } from '@/lib/store'
+import { prefs, blocks, change, cheer, day, patchDay, say, setDay, setMissed, setUI, ui } from '@/lib/store'
 import { rowCheer } from '@/lib/track'
 import { buyDone, unpriced } from '@/lib/buy'
 import { FIXED, good } from '@/lib/engine'
 import { boss, isBoss } from '@/lib/boss'
 import { learnable, setReal } from '@/lib/honest'
 import { isEarly } from '@/lib/early'
+import { activeNap, isNap, startPlannedNap } from '@/lib/energy'
 import type { Pose } from '@/lib/me'
 
 export function useTick(ms: number) { const [, set] = useState(0); useEffect(() => { const t = setInterval(() => set(n => n + 1), ms); return () => clearInterval(t) }, [ms]) }
@@ -14,6 +15,7 @@ const JOY: Pose[] = ['ok', 'laughing', 'calm', 'love', 'adore']
 const YAY = ['One more done. ✅', 'Good progress. 🙌', 'That is off your mind now. 😌', 'Steady work adds up. 📈', 'Well done. On to the next. 👏']
 
 export function tick(k: string, id: string, done: boolean, msg?: string) {
+  if (day(k).nap?.id === id) { say('Use End nap to record the actual nap duration.'); return }
   const was = blocks(k), b = was.map(x => x.id === id ? { ...x, d: done, x: false } : x)
   setDay(k, b); const o = b.find(x => x.id === id); if (o) { buyDone(o.t, k, done) }
   if (ui.run?.id === id && ui.run.k === k) {
@@ -32,6 +34,7 @@ export function tick(k: string, id: string, done: boolean, msg?: string) {
   else { const row = rowCheer(b); if (msg || !row) cheer(msg ?? YAY[i], msg ? 'trophy' : JOY[i]); else cheer(...row) }
 }
 export function miss(k: string, o: Block, on: boolean) {
+  if (day(k).nap?.id === o.id) { say('Use End nap to stop the current nap.'); return }
   if (ui.run?.id === o.id && ui.run.k === k) setUI({ run: null })
   if (!on) return setMissed(k, o.id, false)
   // a missed lunch or commute is over; anything else can be given another time
@@ -63,6 +66,8 @@ export const started = (k: string, o: Block) => k < today() || k === today() && 
 export const ended = (k: string, o: Block) => k < today() || k === today() && o.z <= nowMin()
 export const limit = (o: Block) => { const n = nowMin(); return Math.min(720, Math.max(5, o.a <= n && o.z > n ? o.z - n : o.z - o.a)) }
 export function begin(o: Block) {
+  if (activeNap()) { say('End your nap before starting another timer.'); return }
+  if (isNap(o)) { startPlannedNap(today(), o.id); return }
   const m = limit(o), k = today()
   if (!day(k).go?.[o.id]) patchDay(k, { go: { ...day(k).go, [o.id]: [nowMin(), 0] } })
   setUI({ run: { k: today(), id: o.id, t: o.t, m, end: Date.now() + m * 60e3 }, open: null })

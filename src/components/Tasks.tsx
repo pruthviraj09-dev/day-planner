@@ -1,4 +1,6 @@
 'use client'
+import { Walker } from './Walker'
+import { EmptyScene, TaskUmbrella, useDoneStamp } from './PlannerScenes'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { clock, date, dayName, fmt, readTask, span, today, uid, type Block } from '@/lib/time'
@@ -10,7 +12,7 @@ import { moveDay } from '@/lib/dates'
 import { learned } from '@/lib/honest'
 import { addRep, rhythm } from '@/lib/repeat'
 import { addTask, board, doneEarly, doneLater, doneLately, editLater, further, notDone, placeOn, steps, taskKey, taskOf, toList } from '@/lib/tasks'
-import { tick, useTick } from './hooks'
+import { ended, tick, useTick } from './hooks'
 import { Editor } from './Editor'
 import { emoji, Icon } from './Icon'
 import { Hero } from './Me'
@@ -78,6 +80,26 @@ function put(i: Later, k: string) {
 export function Tasks() {
   useStore(); useTick(60e3)
   const wait = later(), days = board(), far = further(), done = doneLately(), t = today(), [open, setOpen] = useState<string | null>(null), [more, setMore] = useState(false), planned = days.reduce((n, d) => n + d.l.length, 0)
+  // Sweep only this view. The completed records still count toward progress.
+  const [swept, setSwept] = useState<Set<string>>(() => new Set())
+  const [sweeping, setSweeping] = useState<Set<string> | null>(null)
+  const visible = done.filter(x => !swept.has(x.k + x.id))
+  const sweep = () => {
+    const ids = new Set(done.map(x => x.k + x.id))
+    if (document.documentElement.dataset.motion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setSwept(ids)
+      setMore(false)
+    } else setSweeping(ids)
+  }
+  useEffect(() => {
+    if (!sweeping) return
+    const timer = setTimeout(() => {
+      setSwept(sweeping)
+      setSweeping(null)
+      setMore(false)
+    }, 1050)
+    return () => clearTimeout(timer)
+  }, [sweeping])
   const target = ui.searchTask
   useEffect(() => { if (target && open !== target) setOpen(target) }, [target, open])
   useEffect(() => {
@@ -86,10 +108,12 @@ export function Tasks() {
     el?.querySelector<HTMLElement>('.tt')?.focus({ preventScroll: true }); el?.scrollIntoView({ block: 'center' })
     setUI({ searchTask: null })
   }, [target, open])
+  const { stamp, mark } = useDoneStamp()
   const swipeTasks = useSwipe((direction, target) => {
-    const id = target.closest<HTMLElement>('[data-waiting]')?.dataset.waiting, item = later().find(x => x.id === id)
+    const row = target.closest<HTMLElement>('[data-waiting]')
+    const item = later().find(x => x.id === row?.dataset.waiting)
     if (!item) return
-    if (direction === -1) { change(() => doneLater(item), `${item.t}, done.`); cheer('Off the list. ✅', 'happy') }
+    if (direction === -1) { stamp(row?.querySelector('.tickme') ?? target); change(() => doneLater(item), `${item.t}, done.`); cheer('Off the list. ✅', 'happy') }
     else setOpen(item.id)
   })
   const { grab, over, ghost, held } = useCarry<{ i?: Later; o?: Block; k?: string; t: string }>((w, to) => {
@@ -104,9 +128,10 @@ export function Tasks() {
     change(() => all.forEach(([i, x]) => { for (const { k } of days) if ((!x.k || x.k < today() || x.k === k) && placeOn(i, k)) { n++; break } }), 'Done. Look over your week, or undo.')
     cheer(n === wait.length ? 'All of it fits. Your list is clear. 🎉' : `${n} fitted in, ${wait.length - n} still waiting.`, n ? 'party' : 'ok')
   }
-  const row = (k: string, o: Block) => <li key={o.id} className="tchip" onPointerDown={grab({ o, k, t: o.t })}><button className="tickme" aria-label={`Done: ${o.t}`} onClick={() => k > t ? (change(() => doneEarly(k, o), `${o.t}, done early.`), cheer('Done before its day even came. Wow. 🏆', 'trophy')) : tick(k, o.id, true)}><i /></button>
-    <button className="tt" onClick={() => setUI({ sel: k, open: o.id })}><b>{emoji(o.t)} {o.t}</b><span className="soft">{clock(o.a)}<Count t={o.t} id={taskKey(o, k)} />{!o.n && <Sym n="repeat" size={14} />}</span></button><button className="grab" aria-label={`Drag ${o.t} to another day`} tabIndex={-1}><i /></button></li>
+  const row = (k: string, o: Block) => <li key={o.id} className="tchip" onPointerDown={grab({ o, k, t: o.t })}><button className="tickme" aria-label={`Done: ${o.t}`} onClick={e => { stamp(e.currentTarget); if (k > t) { change(() => doneEarly(k, o), `${o.t}, done early.`); cheer('Done before its day even came. Wow. 🏆', 'trophy') } else tick(k, o.id, true) }}><i /></button>
+    <button className="tt" onClick={() => setUI({ sel: k, open: o.id })}><b>{ended(k, o) ? <TaskUmbrella /> : emoji(o.t)} {o.t}</b><span className="soft">{clock(o.a)}<Count t={o.t} id={taskKey(o, k)} />{!o.n && <Sym n="repeat" size={14} />}</span></button><button className="grab" aria-label={`Drag ${o.t} to another day`} tabIndex={-1}><i /></button></li>
   return <div className="w page tasks">
+    {mark}
     <div className="task-desk">
       <Hero p={wait.length ? 'plan' : planned ? 'ok' : 'hi'} say={wait.length ? 'Pick a day. I’ll find a time that fits.' : 'Give me a task and we’ll find it a home.'}>
         <h1>My task desk</h1>
@@ -120,18 +145,23 @@ export function Tasks() {
     </div>
     <RepeatAsk /><Suggest />
     <section id="task-inbox" className={`panel tlist ${over === 'list' && held?.o ? 'over' : ''}`} data-drop="list"><div className="head"><h2 className="with"><Sym n="list" size={24} />Needs a time</h2>{wait.length > 1 && <button className="quiet" onClick={fit}><Sym n="magic" />Fit them all in</button>}</div>
-      {wait.length ? <><p className="soft small touch-hint">Swipe right to complete a task; swipe left to open its details.</p><ul className="tasklist" {...swipeTasks}>{wait.map(i => <li key={i.id} id={'waiting-'+i.id} className={open === i.id ? 'open' : ''}><div className="trow" data-waiting={i.id} onPointerDown={grab({ i, t: i.t })}><button className="grab" aria-label={`Drag ${i.t} to a day`} tabIndex={-1}><i /></button><button className="tickme" aria-label={`Done: ${i.t}`} onClick={() => { change(() => doneLater(i), `${i.t}, done.`); cheer('Off the list, just like that. ✅', 'happy') }}><i /></button>
+      {wait.length ? <><p className="soft small touch-hint">Swipe right to complete a task; swipe left to open its details.</p><ul className="tasklist" {...swipeTasks}>{wait.map(i => <li key={i.id} id={'waiting-'+i.id} className={open === i.id ? 'open' : ''}><div className="trow" data-waiting={i.id} onPointerDown={grab({ i, t: i.t })}><button className="grab" aria-label={`Drag ${i.t} to a day`} tabIndex={-1}><i /></button><button className="tickme" aria-label={`Done: ${i.t}`} onClick={e => { stamp(e.currentTarget); change(() => doneLater(i), `${i.t}, done.`); cheer('Off the list, just like that. ✅', 'happy') }}><i /></button>
           <button className="tt" aria-expanded={open === i.id} onClick={() => setOpen(open === i.id ? null : i.id)}><Art t={i.t} /><b>{i.t}</b><span className="soft">{span(i.m)}<Count t={i.t} id={i.taskId ?? i.id} />{i.from ? `, left from ${fmt(i.from, { weekday: 'short', day: 'numeric', month: 'short' })}` : ''}</span></button>
           <button className="quiet find" aria-label={`Find a time for ${i.t}`} onClick={() => setUI({ ask: { task: taskOf(i), late: i.id }, sel: t })}><Sym n="find" /><span>Find a time</span></button></div>
           {open === i.id && <Detail i={i} days={days.map(d => d.k)} close={() => setOpen(null)} />}</li>)}</ul></>
-        : <p className="soft">{held?.o ? 'Drop it here to take it off its day.' : 'All clear. Tasks without a scheduled time appear here.'}</p>}</section>
+        : held?.o ? <p className="soft">Drop it here to take it off its day.</p> : <EmptyScene pose="clean">All clear. Tasks without a scheduled time appear here.</EmptyScene>}</section>
     <section id="task-agenda" className="panel"><div className="head"><h2 className="with"><Sym n="calendar" size={24} />The next 7 days</h2><span className="soft small">Added tasks and repeats</span></div>
       <div className="tboard">{days.map(({ k, free, l }) => <div key={k} data-drop={k} data-today={k === t} className={`tday ${over === k && held?.k !== k ? 'over' : ''} ${isOff(k) ? 'off' : ''}`}><h3>{k === t ? 'Today' : fmt(k, { weekday: 'short' })} <span>{date(k).getDate()}</span></h3><p className="soft">{free > 0 ? `Largest gap: ${span(free)}` : 'Full'}</p>{l.length > 0 && <ul>{l.map(o => row(k, o))}</ul>}</div>)}</div>
       {far.length > 0 && <><h3 className="gapt">Later</h3><ul className="plain">{far.slice(0, 12).map(({ k, o }) => <li key={k + o.id}><button className="linky" onClick={() => setUI({ sel: k, open: o.id })}>{emoji(o.t)} {o.t}</button><span className="soft">{fmt(k, { weekday: 'short', day: 'numeric', month: 'short' })}, {clock(o.a)}</span></li>)}</ul></>}</section>
     <div className="cols even"><RepeatList />
       <section id="task-history" className="panel"><div className="head"><h2 className="with"><Sym n="done" size={24} />Done in the last 7 days</h2>{done.length > 0 && <span className="soft">{done.length}</span>}</div>
-        {done.length ? <ul className="didlist">{(more ? done : done.slice(0, 8)).map(x => <li key={x.k + x.id}><button className="tickme on" aria-label={`Not done: ${x.t}`} onClick={() => change(() => notDone(x), `${x.t} is open again.`)}><Sym n="done" solid size={24} /></button><b>{x.t}</b><span className="soft">{x.k === t ? 'Today' : fmt(x.k, { weekday: 'short' })}</span></li>)}</ul> : <p className="soft">Tick something off and it shows up here.</p>}
-        {done.length > 8 && <button className="quiet gapt" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Show fewer' : `Show all ${done.length}`}</button>}</section></div>
+        {visible.length > 0 && <button className="quiet gapt" disabled={!!sweeping} onClick={sweep}>Sweep away completed tasks</button>}
+        <div className="sweep-area" data-sweeping={!!sweeping}>
+        {sweeping && <div className="broom-pass" aria-hidden="true"><Walker action="sweep" /></div>}
+        {visible.length ? <ul className="didlist" inert={!!sweeping}>{(more ? visible : visible.slice(0, 8)).map(x => <li key={x.k + x.id}><button className="tickme on" aria-label={`Not done: ${x.t}`} onClick={() => change(() => notDone(x), `${x.t} is open again.`)}><Sym n="done" solid size={24} /></button><b>{x.t}</b><span className="soft">{x.k === t ? 'Today' : fmt(x.k, { weekday: 'short' })}</span></li>)}</ul> : done.length ? <p className="soft gapt" role="status">All swept away. Your progress is saved.</p> : <EmptyScene pose="coffee">Tick something off and it shows up here.</EmptyScene>}
+        </div>
+        {visible.length < done.length && <button className="quiet gapt" disabled={!!sweeping} onClick={() => setSwept(new Set())}>Show swept tasks ({done.length - visible.length})</button>}
+        {visible.length > 8 && <button className="quiet gapt" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Show fewer' : `Show all ${visible.length}`}</button>}</section></div>
     {held && <div className="carried" ref={ghost} aria-hidden="true">{emoji(held.t)} {held.t}</div>}
     {ui.open && blocks(ui.sel).some(x => x.id === ui.open) && <Editor key={ui.sel + "/" + ui.open} k={ui.sel} o={blocks(ui.sel).find(x => x.id === ui.open)!} />}
   </div>

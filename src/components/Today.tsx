@@ -1,12 +1,12 @@
 'use client'
 import { useState } from 'react'
 import { add, clock, date, fmt, nowMin, span, today, uid, type Block } from '@/lib/time'
-import { bed, blocks, change, cheer, day, habitDone, habitDue, habits, holidays, isOff, later, leaves, patchDay, prefs, say, setDay, setLater, setPrefs, setUI, tickHabit, ui, wake } from '@/lib/store'
+import { bed, sleepLength, blocks, change, cheer, day, habitDone, habitDue, habits, holidays, isOff, later, leaves, patchDay, prefs, say, setDay, setLater, setPrefs, setUI, tickHabit, ui, wake } from '@/lib/store'
 import { useStore } from '@/lib/use-store'
 import { aim, good, JOB, runLate } from '@/lib/engine'
 import { ended, miss, started, tick, useTick } from './hooks'
 import { FACES, poseFor, type Pose } from '@/lib/me'
-import { Buddy, Me } from './Me'
+import { Buddy, Me, MoodSky } from './Me'
 import { BuyReminder } from './Buy'
 import { CatChip } from './Cat'
 import { LetterAsk, LetterCard } from './Letters'
@@ -26,6 +26,7 @@ import { Art } from './Art'
 import { WeekReady } from './Report'
 import { Quick } from './Quick'
 import { QuitToday } from './Quit'
+import { SleepEnergy } from './SleepEnergy'
 import { SleepAsk } from './Sleep'
 import { Brief } from './Brief'
 import { BossCard } from './Boss'
@@ -56,14 +57,14 @@ export function Today() {
   const mon = add(k, -((date(k).getDay() + 6) % 7)), go = (sel: string) => { setReveal(null); setUI({ sel, open: null, ask: ui.ask?.skip ? null : ui.ask }) }
   const cur = isT ? b.find(o => o.a <= now && o.z > now && !o.d && !o.x) : undefined
   const prints = !!prefs().prints
-  const railKey = prints ? JSON.stringify([k, bed(k), ...b.map(o => [o.id, o.a, o.z])]) : null
+  const railKey = prints ? JSON.stringify([k, wake(k), bed(k), sleepLength(k), ...b.map(o => [o.id, o.a, o.z])]) : null
   const upcoming = b.filter(o => !o.d && !o.x && (!isT || o.a > now)).slice(0, 3)
   const swipe = useSwipe(n => go(add(k, n * 7)))
   const [reveal, setReveal] = useState<string | null>(null)
   const revealSchedule = () => { setReveal(k); requestAnimationFrame(() => document.getElementById('full-day')?.scrollIntoView({ block: 'start' })) }
   const sections: Record<DashboardId, React.ReactNode> = {
     scene: prints ? <section className="sheet flat"><Headline k={k} b={b} now={now} />
-      {b.length > 0 && <DayRail key={railKey} b={b} wake={wake(k)} night={bed(k)} now={isT ? now : -1} started={o => started(k, o)} onOpen={o => setUI({ open: o.id })} onDone={o => tick(k, o.id, true)} onMiss={o => miss(k, o, true)} />}
+      {b.length > 0 && <DayRail key={railKey} b={b} wake={wake(k)} night={bed(k)} sleepMinutes={sleepLength(k)} now={isT ? now : -1} started={o => started(k, o)} onOpen={o => setUI({ open: o.id })} onDone={o => tick(k, o.id, true)} onMiss={o => miss(k, o, true)} />}
       </section> : <Town key={`town-${k}`} k={k} b={b} now={now} />,
     overview: <div className="overview">
         <section className="panel pulse">
@@ -88,15 +89,16 @@ export function Today() {
         </section>
       </div>,
     companion: <div className="head companion">
-        <Buddy key={`buddy-${k}`} id="say" p={pose(k, b, now)} say={message(k, b, now)} />
+        <Buddy key={`buddy-${k}`} id="say" mood={d.mood} p={pose(k, b, now)} say={message(k, b, now)} />
         <div className="row"><span>💧 {litres(d)} L</span><span>✓ {done}/{b.length}</span><span>★ {points()} pts</span>{!prefs().privateMoney && <SafeChip />}<CatChip /></div>
       </div>,
+    energy: <SleepEnergy key={k} k={k} />,
     planning: <><Dump />{isT && <Quick key={`quick-${k}`} b={b} />}<Kinds key={`kinds-${k}`} k={k} /></>,
-    schedule: <section id="full-day" className="panel"><div className="head"><h2 className="with"><Ring n={b.length ? done / b.length : 0} />{b.length ? `${done} of ${b.length} done${lost ? `, ${lost} missed` : ''}` : 'Nothing planned'}</h2><span className="soft small">Drag to move, tap to edit</span></div><Timeline key={k} b={b} wake={wake(k)} night={bed(k)} now={isT ? now : -1} onOpen={o => setUI({ open: o.id })} onTick={(o, on) => tick(k, o.id, on)} onMiss={(o, on) => miss(k, o, on)} started={o => started(k, o)} ended={o => ended(k, o)} aim={(o, a, z) => aim(k, o.id, a, z)} onMove={(o, a, z) => {
+    schedule: <section id="full-day" className="panel"><div className="head"><h2 className="with"><Ring n={b.length ? done / b.length : 0} />{b.length ? `${done} of ${b.length} done${lost ? `, ${lost} missed` : ''}` : 'Nothing planned'}</h2><span className="soft small">Drag to move, tap to edit</span></div><Timeline key={k} b={b} wake={wake(k)} night={bed(k)} sleepMinutes={sleepLength(k)} now={isT ? now : -1} onOpen={o => setUI({ open: o.id })} onTick={(o, on) => tick(k, o.id, on)} onMiss={(o, on) => miss(k, o, on)} started={o => started(k, o)} ended={o => ended(k, o)} aim={(o, a, z) => aim(k, o.id, a, z)} onMove={(o, a, z) => {
           const to = aim(k, o.id, a, z)
           if (to) change(() => setDay(k, to.b), `${o.t} is now ${clock(to.a)} to ${clock(to.z)}.`)
           else if (z > bed(k) && k >= today()) setUI({ thief: { k, id: o.id, t: o.t, a, z } })
-          else say(z > bed(k) ? 'That would cut into your 8 hours of sleep.' : 'Something fixed is in the way there. Try a free spot.')
+          else say(z > bed(k) ? 'That would cut into your planned sleep.' : 'Something fixed is in the way there. Try a free spot.')
         }} /></section>,
     tracking: <aside>
           {isT && <Moments key={`moments-${k}`} k={k} b={b} now={now} />}
@@ -174,7 +176,7 @@ function message(k: string, b: Block[], now: number): string {
   const done = b.filter(x => x.d).length, night = bed(k), cur = b.find(x => x.a <= now && x.z > now && !x.d && !x.x), next = b.find(x => x.a > now && !x.d && !x.x)
   if (ui.cheer) return ui.cheer
   if (k !== today()) return k in holidays() ? 'A holiday. Keep some of it just for you. 🎈' : k < today() ? done ? `You got ${done} ${done === 1 ? 'thing' : 'things'} done that day. Well done. 👏` : 'Every day is a fresh start. 🌱' : 'A little planning now makes that day lighter. 🗓️'
-  if (now >= night || now < wake(k)) return 'Time to sleep. All 8 hours are yours. 😴'
+  if (now >= night || now < wake(k)) return 'Time to rest. Sleep well. 😴'
   if (day(k).low && now < night - 45) return 'A lighter day today. The essentials are enough. 🔋'
   if (b.length && done === b.length) return 'Everything is done. The rest of the day is yours. 🎉'
   if (night - now <= 45) return 'Almost bedtime. Let the rest wait for tomorrow. 🌙'
@@ -267,7 +269,7 @@ function Moments({ k, b, now }: { k: string; b: Block[]; now: number }) {
         <div className="row gapt"><button className="main"><Sym n="target" />Set it</button><button type="button" className="quiet" onClick={() => patchDay(k, { seen: true })}>Not today</button></div></form></section>}
     <BreakNotice k={k} n={n} />
     {now >= night - 120 && now < night && <section className="card"><h2 className="with"><Sym n="mood" size={24} />How was today?</h2>
-      <div className="moods" role="group" aria-label="How was today?">{FACES.map(([f, m], i) => <button key={m} aria-pressed={d.mood === i + 1} onClick={() => { patchDay(k, { mood: i + 1 }); cheer(i ? 'Noted. Rest well. 🌙' : 'Tough days pass. Tomorrow is a clean start. 💛', i ? f : 'love') }}><Me p={f} />{m}</button>)}</div>
+      <div className="moods" role="group" aria-label="How was today?">{FACES.map(([f, m], i) => <button key={m} aria-pressed={d.mood === i + 1} onClick={() => { patchDay(k, { mood: i + 1 }); cheer(i ? 'Noted. Rest well. 🌙' : 'Tough days pass. Tomorrow is a clean start. 💛', i ? f : 'love') }}><MoodSky mood={i + 1} /><Me p={f} />{m}</button>)}</div>
       <label className="gapt" style={{ display: 'block' }}>One good thing from today<input id="note" maxLength={140} value={d.note ?? ''} onChange={e => patchDay(k, { note: e.target.value })} /></label>
       {left.length > 0 && <button className="quiet gapt" onClick={() => change(() => { setDay(k, blocks(k).filter(x => !left.some(l => l.id === x.id))); setLater([...later(), ...left.map(x => ({ id: uid(), taskId: x.taskId ?? (x.n ? x.id : `${k}:${x.id}`), t: x.t, m: x.z - x.a }))]) }, 'Moved to your waiting list.')}>Save {left.length} unfinished for another day</button>}</section>}
     {!p.privateMoney && now >= night - 120 && now < night && <EveningSpend k={k} />}

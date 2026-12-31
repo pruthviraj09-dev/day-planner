@@ -1,5 +1,5 @@
-import { add, nowMin, SLEEP, sort, today, uid, type Block, type Task } from './time'
-import { bed, blocks, setDay, wake } from './store'
+import { add, nowMin, sort, today, uid, type Block, type Task } from './time'
+import { bed, blocks, setDay, sleepLength, wake } from './store'
 import { carve, protectedBlock, shove } from './engine'
 
 /** Something that wants a place after bedtime. `id` when it is in the day already. */
@@ -7,8 +7,8 @@ export type Late = { k: string; t: string; a: number; z: number; id?: string; /*
 
 /** What it takes from the night, or null when it ends in time. */
 export function stolen(k: string, z: number) {
-  const lim = bed(k), lost = Math.min(SLEEP, z - lim)
-  return lost > 0 ? { bed: lim, up: lim + SLEEP, lost, left: SLEEP - lost, /** this many nights like it cost a whole one */ nights: Math.round(SLEEP / lost) } : null
+  const lim = bed(k), total = sleepLength(k), lost = Math.min(total, z - lim)
+  return lost > 0 ? { bed: lim, up: lim + total, total, lost, left: total - lost, /** this many nights like it cost a whole one */ nights: Math.round(total / lost) } : null
 }
 /** The last free place before bedtime that is long enough. */
 export function before(k: string, m: number, skip?: string): number | null {

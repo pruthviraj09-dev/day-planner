@@ -6,12 +6,14 @@ import { Art } from './Art'
 import { Me } from './Me'
 import { Sym } from './Sym'
 
-type Props = { b: Block[]; wake: number; night: number; now: number; started: (o: Block) => boolean; onOpen: (o: Block) => void; onDone: (o: Block) => void; onMiss: (o: Block) => void }
+type Props = { b: Block[]; wake: number; night: number; sleepMinutes: number; now: number; started: (o: Block) => boolean; onOpen: (o: Block) => void; onDone: (o: Block) => void; onMiss: (o: Block) => void }
 /** The day as a row of prints. The clock follows the scroll, and the slider jumps to any time. */
-export function DayRail({ b, wake, night, now, started, onOpen, onDone, onMiss }: Props) {
+export function DayRail({ b, wake, night, sleepMinutes, now, started, onOpen, onDone, onMiss }: Props) {
   const first = b[0]?.a ?? wake
-  const end = Math.max(night, first + 5)
-  const initial = now < 0 ? first : Math.min(end, Math.max(now, b.find(o => o.z > now)?.a ?? night))
+  const sleepStart = Math.max(night, ...b.map(o => o.z))
+  const remaining = Math.max(0, night + sleepMinutes - sleepStart)
+  const end = Math.max(sleepStart, first + 5)
+  const initial = now < 0 ? first : Math.min(end, Math.max(now, b.find(o => o.z > now)?.a ?? sleepStart))
   const ref = useRef<HTMLOListElement>(null), [at, setAt] = useState(initial), grab = useRef<{ x: number; left: number; on: boolean } | null>(null), last = useRef({ x: 0, still: 0 })
   useEffect(() => {
     const scroll = last.current
@@ -19,7 +21,7 @@ export function DayRail({ b, wake, night, now, started, onOpen, onDone, onMiss }
   }, [])
   // the rider turns around when you go back in time
   const [was, setWas] = useState(at), [back, setBack] = useState(false); if (at !== was) { setWas(at); setBack(at < was) }
-  const stops = [...b.map(o => ({ a: o.a, z: o.z })), { a: night, z: night + 480 }]
+  const stops = [...b.map(o => ({ a: o.a, z: o.z })), { a: sleepStart, z: Math.max(sleepStart, night + sleepMinutes) }]
   /** Where the middle of each card sits, so scroll and time can be turned into each other. */
   const mids = useCallback(() => [...ref.current!.children].map(c => (c as HTMLElement).offsetLeft + (c as HTMLElement).offsetWidth / 2), [])
   const show = useCallback((m: number, smooth = true) => {
@@ -32,7 +34,7 @@ export function DayRail({ b, wake, night, now, started, onOpen, onDone, onMiss }
     const el = ref.current!, x = mids(), c = el.scrollLeft + el.clientWidth / 2, i = Math.max(0, x.findLastIndex(v => v <= c)), n = stops[i + 1]
     // the first and last cards cannot reach the middle, so the edges of the scroll stand for the ends of the day
     const m = el.scrollLeft < 2 ? stops[0].a : el.scrollLeft > el.scrollWidth - el.clientWidth - 2 ? end : n ? stops[i].a + (n.a - stops[i].a) * Math.min(1, Math.max(0, (c - x[i]) / (x[i + 1] - x[i]))) : end
-    setAt(Math.round(m / 5) * 5)
+    setAt(Math.min(end, Math.max(first, Math.round(m / 5) * 5)))
     // cards lean into the motion and stand up again when it stops
     el.style.setProperty('--lean', `${Math.max(-5, Math.min(5, (el.scrollLeft - last.current.x) / 9))}deg`); last.current.x = el.scrollLeft
     clearTimeout(last.current.still); last.current.still = window.setTimeout(() => el.style.setProperty('--lean', '0deg'), 90)
@@ -48,9 +50,9 @@ export function DayRail({ b, wake, night, now, started, onOpen, onDone, onMiss }
         return <li key={o.id} className={`${o.d ? 'is-done' : o.x ? 'is-missed' : ''} ${live ? 'is-live' : ''}`}>
           <button type="button" className="print" onClick={() => onOpen(o)}><Art t={o.t} />{(o.d || o.x) && <Me key={o.d ? 'd' : 'x'} p={o.d ? 'ok' : 'sad'} className="sticker" />}{(live || o.d || o.x) && <em>{o.d ? 'Done' : o.x ? 'Missed' : 'Now'}</em>}<b>{o.t}</b>{o.x && o.i ? <span>Instead: {o.i}</span> : <span>{clock(o.a)}, {span(o.z - o.a)}</span>}</button>
           {started(o) && !o.d && !o.x && <div className="row"><button type="button" className="mark" aria-label={`${o.t}: did it`} onClick={() => onDone(o)}><Sym n="done" /></button><button type="button" className="mark" aria-label={`${o.t}: missed it`} onClick={() => onMiss(o)}><Sym n="miss" /></button></div>}</li> })}
-      <li><div className="print"><span className="art bedart"><Me p="bed" /></span><b>Sleep</b><span>{clock(night)}, 8 h</span></div></li>
+      <li><div className="print"><span className="art bedart"><Me p="bed" /></span><b>Sleep</b><span>{clock(Math.min(sleepStart, night + sleepMinutes))}{sleepStart >= 1440 ? ' next day' : ''}, {span(remaining)}</span></div></li>
     </ol>
     <div className="scrub"><div className="ticks" aria-hidden="true">{b.map(o => <i key={o.id} className={o.d ? 'on' : ''} style={{ left: `${(o.a - first) / (end - first) * 100}%`, width: `${(o.z - o.a) / (end - first) * 100}%` }} />)}<Me p="ride" className={`rider ${back ? 'back' : ''}`} style={{ left: `${Math.min(100, Math.max(0, (at - first) / (end - first) * 100))}%` }} /></div>
-      <input type="range" min={first} max={end} step={5} value={Math.min(end, Math.max(first, at))} aria-label="Jump to a time" aria-valuetext={clock(at)} onChange={e => { setAt(+e.target.value); show(+e.target.value, false) }} /></div>
+      <input type="range" min={first} max={end} step={1} value={Math.min(end, Math.max(first, at))} aria-label="Jump to a time" aria-valuetext={clock(at)} onChange={e => { setAt(+e.target.value); show(+e.target.value, false) }} /></div>
   </div>
 }

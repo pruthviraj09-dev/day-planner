@@ -5,6 +5,7 @@ import { blocks, day, habits, plan, prefs, setPrefs, stored } from '@/lib/store'
 import { useStore } from '@/lib/use-store'
 import { cat, CATS, good, type Cat } from '@/lib/engine'
 import { FACES } from '@/lib/me'
+import { ChartClimb } from './PlannerScenes'
 import { Hero, Me } from './Me'
 import { Art } from './Art'
 import { streak } from '@/lib/streak'
@@ -31,6 +32,7 @@ export function Stats() {
   useTabs(tab)
   useEffect(() => { if (new URLSearchParams(location.search).get('see') === 'work') document.getElementById('work')?.scrollIntoView({ block: 'center' }) }, [])
   const rows = days.map(k => { const b = blocks(k), d = b.filter(x => x.d); const x = b.filter(o => o.x).length; return { k, b, d, x, lost: b.length ? Math.round(x / b.length * 100) : 0, pct: b.length ? Math.round(d.length / b.length * 100) : 0, on: k >= from } })
+  const climb = rows.findLastIndex((r, i) => i > 0 && rows[i - 1].on && rows[i - 1].b.length > 0 && r.pct > rows[i - 1].pct)
   let run = good(blocks(t)) ? 1 : 0; for (let k = add(t, -1); good(blocks(k)); k = add(k, -1)) run++
   const by = new Map<Cat, number>(); rows.forEach(r => r.d.forEach(x => by.set(cat(x.t), (by.get(cat(x.t)) ?? 0) + x.z - x.a)))
   const cats = [...by].sort((a, b) => b[1] - a[1]), top = cats[0]?.[1] ?? 1, total = goodDays(), wear = prefs().scene
@@ -44,7 +46,7 @@ export function Stats() {
     {tab === 'now' && <><LevelBar onOpen={() => setTab('views')} />
       <div className="tiles"><div><b>{ticked}</b>things done</div><div><b>{share}%</b>of what you marked</div><div><b>{lost}</b>missed</div><div><b>{best?.[1] ?? 0}</b>{best ? `${best[0].t} in a row` : 'habits yet'}</div></div>
       <section className="panel"><div className="head"><h2>Day by day</h2><div className="ampm" role="group" aria-label="How far back">{[7, 30].map(x => <button key={x} aria-pressed={n === x} onClick={() => setN(x)}>{x} days</button>)}</div></div>
-        <div className={`bars ${n > 7 ? 'many' : ''}`} role="img" aria-label={rows.map(r => `${fmt(r.k, { weekday: 'short', day: 'numeric' })}: ${r.pct}% done, ${r.lost}% missed`).join(', ')}>{rows.map((r, i) => <div key={r.k} title={`${fmt(r.k, { weekday: 'long', day: 'numeric', month: 'short' })}: ${r.pct}%`}><span>{r.pct > 0 && n === 7 ? `${r.pct}%` : ''}</span>{r.lost > 0 && <i className="miss" style={{ height: `${r.lost * .72}%` }} />}<i className={good(r.b) ? 'good' : ''} style={{ height: `${Math.max(r.on ? 2 : 0, r.pct) * .72}%` }} /><small className="soft">{n === 7 ? fmt(r.k, { weekday: 'short' }) : i % 5 === 4 ? fmt(r.k, { day: 'numeric' }) : ''}</small></div>)}</div>
+        <div className={`bars ${n > 7 ? 'many' : ''}`} role="img" aria-label={rows.map(r => `${fmt(r.k, { weekday: 'short', day: 'numeric' })}: ${r.pct}% done, ${r.lost}% missed`).join(', ')}>{rows.map((r, i) => <div key={r.k} title={`${fmt(r.k, { weekday: 'long', day: 'numeric', month: 'short' })}: ${r.pct}%`}><span>{r.pct > 0 && n === 7 ? `${r.pct}%` : ''}</span>{r.lost > 0 && <i className="miss" style={{ height: `${r.lost * .72}%` }} />}<i className={good(r.b) ? 'good' : ''} style={{ height: `${Math.max(r.on ? 2 : 0, r.pct) * .72}%` }}>{i === climb && <ChartClimb key={n + ':' + r.pct} />}</i><small className="soft">{n === 7 ? fmt(r.k, { weekday: 'short' }) : i % 5 === 4 ? fmt(r.k, { day: 'numeric' }) : ''}</small></div>)}</div>
         <div className="legend soft"><span><i className="a" />Good day</span><span><i className="b" />Below 60%</span><span><i className="c" />Missed</span></div></section>
       <div className="cols even"><section className="panel"><h2>Where your hours went</h2>{cats.length ? <ul className="spent">{cats.map(([c, m]) => <li key={c}><Art t={PIC[c]} /><div><span><b>{CATS[c][0]}</b>{span(m)}</span><i style={{ width: `${m / top * 100}%`, background: CATS[c][1] }} /></div></li>)}</ul> : <p className="soft gapt">Tick things on Today and they will add up here.</p>}</section><Versus /></div>
       <WorkCard />

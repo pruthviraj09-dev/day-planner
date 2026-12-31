@@ -1,4 +1,5 @@
 'use client'
+import { PageCrossing, PlannerLoading } from './PlannerScenes'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -25,6 +26,8 @@ import { UniversalSearch } from './UniversalSearch'
 import { unsaved } from '@/lib/sync'
 import { EarlyAsk } from './Early'
 import { FixSheet } from './Fix'
+import { NapReminder } from './SleepEnergy'
+import { activeNap, isNap } from '@/lib/energy'
 import { ShiftAsk } from './Shift'
 import { shift, tired } from '@/lib/late'
 import { early } from '@/lib/early'
@@ -40,11 +43,11 @@ import { Sym, type SymName } from './Sym'
 const PAGES: [string, string, SymName][] = [['/', 'Today', 'today'], ['/tasks', 'Tasks', 'list'], ['/calendar', 'Calendar', 'calendar'], ['/habits', 'Habits', 'habits'], ['/money', 'Money', 'money'], ['/stats', 'Stats', 'stats']]
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  // Everything is drawn from this browser's saved data and clock, so the server only sends the loading line.
+  // Everything is drawn from this browser's saved data and clock, so the server only sends the loading scene.
   const [on, setOn] = useState(false)
   useLayoutEffect(() => { applyAppearance() }, [])
   useEffect(() => { setOn(true); start(); if (process.env.NODE_ENV === 'production') navigator.serviceWorker?.register('/sw.js').catch(() => {}) }, [])
-  if (!on) return <p className="opening"><Me p="hi" look="" />Opening your planner…</p>
+  if (!on) return <PlannerLoading opening />
   return <Ready>{children}</Ready>
 }
 function applyAppearance() {
@@ -105,7 +108,9 @@ function Ready({ children }: { children: React.ReactNode }) {
   if (!has) return <><StorageWarning /><Welcome /><AccountWindows />{toast}</>
   return <>
     <Navigation path={path} />
+    <PageCrossing path={path} />
     <main id="main-content" tabIndex={-1} data-page={path} data-period={period}><StorageWarning /><ScheduleConflicts />{children}</main>
+    <NapReminder />
     <RunBar show={path === '/' && ui.sel === t} />
     {ui.focus && <Focus />}
     {ui.fix && !prefs().privateMoney && !ui.focus && !ui.splurge && <FixSheet key={ui.fix.kind + ui.fix.id + ui.fix.m} {...ui.fix} />}
@@ -133,11 +138,11 @@ function ScheduleConflicts() {
 }
 function RunBar({ show }: { show: boolean }) {
   useTick(1000)
-  const r = ui.run, now = nowMin(), cur = blocks(today()).find(x => x.a <= now && x.z > now && !x.d && !x.x)
+  const r = ui.run, now = nowMin(), cur = blocks(today()).find(x => x.a <= now && x.z > now && !x.d && !x.x && x.id !== day(today()).nap?.id)
   const { left, over, face, pct } = timer(r)
   const title = r ? `${face} ${r.t}` : 'My day planner'
   useEffect(() => { document.title = title }, [title])
-  const visible = !ui.focus && (!!r || show && !!cur)
+  const visible = !ui.focus && (!!r || show && !!cur && !activeNap())
   useLayoutEffect(() => measure(document.getElementById('run'), '--run-height'), [visible])
   if (ui.focus) return null
   if (r) return <Bar name={r.t} face={face} pct={pct} note={r.rest ? 'A short break.' : over ? 'Time is up! Finished, or a little more?' : left < r.m * 2e4 ? 'Last stretch. Finish strong.' : `Only ${span(r.m)} for this. You can do it.`}>
@@ -145,9 +150,9 @@ function RunBar({ show }: { show: boolean }) {
     <button className="quiet" onClick={extend}><Sym n="add" />5 more min</button>
     <button className="quiet" onClick={() => setUI({ focus: true })}><Sym n="focus" />Focus</button>
     <button className="quiet" onClick={endRun}><Sym n="stop" />Stop</button></Bar>
-  if (!show || !cur) return null
+  if (!show || !cur || activeNap()) return null
   return <Bar name={cur.t} face={span(cur.z - now)} pct={(now - cur.a) / (cur.z - cur.a) * 100} note={JOB.test(cur.t) ? `left until ${clock(cur.z)}. Steady does it.` : `is all you need. Finish by ${clock(cur.z)}.`}>
-    <button className="main" onClick={() => begin(cur)}><Sym n="timer" />Start timer</button></Bar>
+    <button className="main" onClick={() => begin(cur)}><Sym n="timer" />{isNap(cur) ? 'Start nap' : 'Start timer'}</button></Bar>
 }
 const Bar = ({ name, note, face, pct, children }: { name: string; note: string; face: string; pct: number; children: React.ReactNode }) =>
   <section id="run" aria-label="Right now"><i style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} /><div className="w"><Me p={poseFor(name)} className="runner" /><p><b>{name}</b>{note}</p><strong>{face}</strong><div className="row">{children}</div></div></section>

@@ -1,4 +1,5 @@
 'use client'
+import { EmptyScene } from './PlannerScenes'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { add, fmt, today } from '@/lib/time'
@@ -94,7 +95,7 @@ function AddSheet({ close }: { close: () => void }) {
 function Attention({ go }: { go: (t: Tab) => void }) {
   const k = today(), late = running(false).filter(b => next(b)!.k <= add(k, 2) && !b.auto)[0], c = late && next(late)!, a = alerts()[0], b = openCase()
   const strip = (face: Pose, t: string, l: string, to: React.ReactNode) => <section className="strip"><Me p={face} className="face tall" /><p><b>{t}</b><span className="soft">{l}</span></p><div className="row">{to}</div></section>
-  if (c && (c.k < k || !cooled().length)) return strip(c.k < k ? 'shocked' : 'money', c.k < k ? `${late.t} is late` : `${late.t} is due ${inDays(c.k)}`, money(c.p), <><button className="main" onClick={() => payNow(c)}>{c.k > k ? 'Pay early' : 'Mark paid'}</button><button className="quiet" onClick={() => go('bills')}>See bills</button></>)
+  if (c && (c.k < k || !cooled().length)) return strip(c.k < k ? 'umbrella' : 'money', c.k < k ? `${late.t} is late` : `${late.t} is due ${inDays(c.k)}`, money(c.p), <><button className="main" onClick={() => payNow(c)}>{c.k > k ? 'Pay early' : 'Mark paid'}</button><button className="quiet" onClick={() => go('bills')}>See bills</button></>)
   if (landed() && !day(k).payLater) return <PayAsk />
   if (cooled().length) return <ShelfAsk />
   if (a) return strip(a.face, a.t, a.line, <button className="quiet" onClick={() => go('invest')}>Open investments</button>)
@@ -162,7 +163,7 @@ function Subs({ open }: Open) {
 function Spent({ form }: { form: boolean }) {
   const l = spends().filter(x => monthOf(x.k) === monthOf(today())).reverse(), [more, setMore] = useState(false)
   return <section className="panel buy"><div className="head"><h2 className="with"><Sym n="coins" size={24} />Daily expenses</h2>{l.length > 0 && <span className="soft">{money(l.reduce((s, x) => s + x.p, 0))}</span>}</div>
-    {!l.length && <p className="soft">Lunch out, a taxi, a coffee. Note it when it happens.</p>}
+    {!l.length && <EmptyScene pose="money">Lunch out, a taxi, a coffee. Note it when it happens.</EmptyScene>}
     {form && <SpendForm k={today()} />}
     {l.length > 0 && <ul>{l.slice(0, more ? 200 : 5).map(x => <li key={x.id}><button className="out asname" aria-label={`Change ${x.t}, ${money(x.p)}`} onClick={() => setUI({ fix: { kind: 'spend', id: x.id } })}><b>{bag(x.t)} {x.t}</b><span className="soft">{short(x.k)}</span></button><CatPick t={x.t} /><strong>{money(x.p)}</strong><button className="x" aria-label={`Remove ${x.t}`} title="Remove" onClick={() => change(() => dropSpend(x.id), 'Removed.')}><Sym n="x" size={18} /></button></li>)}</ul>}
     {l.length > 5 && <button className="quiet gapt" onClick={() => setMore(!more)}>{more ? 'Show fewer' : `Show all ${l.length}`}</button>}
@@ -184,6 +185,7 @@ export function EveningSpend({ k }: { k: string }) {
   return <section className="card buy"><div className="head"><h2 className="with"><Sym n="coins" size={24} />What did you spend today?</h2>{l.length > 0 && <span className="soft">{money(sum)}</span>}</div>
     {none ? <div className="nospend"><Me p="holiday" /><p><b>A day without spending. So cool.</b><button className="tell" onClick={() => patchDay(k, { noSpend: false })}>I forgot something</button></p></div> : <>
       {l.length > 0 && <ul>{l.map(x => <li key={x.id}><button className="out asname" aria-label={`Change ${x.t}, ${money(x.p)}`} onClick={() => setUI({ fix: { kind: 'spend', id: x.id } })}><b>{bag(x.t)} {x.t}</b></button><strong>{money(x.p)}</strong><button className="x" aria-label={`Remove ${x.t}`} title="Remove" onClick={() => change(() => dropSpend(x.id), 'Removed.')}><Sym n="x" size={18} /></button></li>)}</ul>}
+      {!l.length && <EmptyScene pose="money">No expenses logged today.</EmptyScene>}
       <SpendForm k={k} />{!l.length && <button className="quiet gapt" onClick={() => { patchDay(k, { noSpend: true }); cheer('Nothing spent today. Your piggy bank is smiling. 🐷', 'money') }}>Nothing today</button>}</>}
     {s.budget > 0 && <p className="soft">{s.left >= 0 ? `${money(s.left)} left this month${s.later != null ? `, about ${money(s.later)} a day from tomorrow` : ''}.` : `${money(-s.left)} over this month’s budget.`}</p>}</section>
 }
@@ -210,7 +212,7 @@ export function BillReminder() {
   const r = billReminder(); if (!r) return null
   const { pay: l, renew } = r, c = l[0] ?? renew[0], old = c.k < today(), late = l.filter(x => x.k < today()).length, sum = l.reduce((s, x) => s + x.p, 0)
   const rest = [...l.slice(1).map(x => `${x.b.t} ${inDays(x.k)}`), ...renew.filter(x => x !== c).map(x => `${x.b.t} renews ${inDays(x.k)}`)]
-  return <section className="strip remind"><Me p={old ? 'shocked' : 'money'} className="face tall" /><p><b>{l.length ? old ? `${c.b.t} was due ${inDays(c.k)}` : `Pay ${c.b.t} ${inDays(c.k)}` : `${c.b.t} renews ${inDays(c.k)}`}: {money(c.p)}</b>
+  return <section className="strip remind"><Me p={old ? 'umbrella' : 'money'} className="face tall" /><p><b>{l.length ? old ? `${c.b.t} was due ${inDays(c.k)}` : `Pay ${c.b.t} ${inDays(c.k)}` : `${c.b.t} renews ${inDays(c.k)}`}: {money(c.p)}</b>
     <span className="soft">{rest.length ? `Also ${rest.slice(0, 3).join(', ')}${rest.length > 3 ? ` and ${rest.length - 3} more` : ''}. ${l.length > 1 ? `${money(sum)} to pay in total${late > 1 ? `, ${late} are late` : ''}.` : ''}` : l.length ? 'Better done now than remembered later.' : 'Still using it? You can cancel before then.'}</span></p>
     <div className="row">{l.length > 0 && <button className="main" onClick={() => payNow(c)}><Sym n="done" />Paid it</button>}<Link className="btn quiet" href="/money"><Sym n="money" />Open Money</Link><button className="quiet" onClick={() => patchDay(today(), { billSeen: true })}>Ask tomorrow</button></div></section>
 }

@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { clock, nowMin, span, today, type Block } from '@/lib/time'
 import { say, change, cheer, day, setUI, ui } from '@/lib/store'
+import { activeNap } from '@/lib/energy'
 import { canWait, lighten, picks, restore, startPick } from '@/lib/quick'
 import { begin } from './hooks'
 import { emoji, Icon } from './Icon'
@@ -9,11 +10,11 @@ import { Sym } from './Sym'
 
 /** Three quick ways to change how today goes. */
 export function Quick({ b }: { b: Block[] }) {
-  const [open, setOpen] = useState<'low' | 'gap' | null>(null), low = day(today()).low, flip = (x: 'low' | 'gap') => setOpen(open === x ? null : x)
+  const [open, setOpen] = useState<'low' | 'gap' | null>(null), low = day(today()).low?.filter(o => o.a > nowMin()).length, flip = (x: 'low' | 'gap') => setOpen(open === x ? null : x)
   return <div className="quick"><div className="acts">
-    <button className="act" onClick={() => setUI({ focus: true })}><i aria-hidden="true"><Sym n="focus" size={30} /></i><span><b>Focus</b>One task, no noise</span></button>
+    <button className="act" onClick={() => activeNap() ? say('End your nap before starting focus.') : setUI({ focus: true })}><i aria-hidden="true"><Sym n="focus" size={30} /></i><span><b>Focus</b>One task, no noise</span></button>
     <button className="act" aria-expanded={open === 'gap'} onClick={() => flip('gap')}><i aria-hidden="true"><Sym n="gap" size={30} /></i><span><b>I have 20 minutes</b>Find what fits now</span></button>
-    {low ? <button className="act" onClick={() => { let n = 0; change(() => { n = restore().length }, 'Back to a normal day.'); cheer(n ? `${n} ${n === 1 ? 'thing is' : 'things are'} back on your day. ⚡` : 'A normal day again. ⚡') }}><i aria-hidden="true"><Sym n="bolt" size={30} /></i><span><b>Back to a normal day</b>Put things back</span></button>
+    {low ? <button className="act" onClick={() => { let n = 0; change(() => { n = restore().length }, 'Back to a normal day.'); cheer(n ? `${n} ${n === 1 ? 'thing is' : 'things are'} back on your day. ⚡` : 'No skipped activities fit the remaining time today.') }}><i aria-hidden="true"><Sym n="bolt" size={30} /></i><span><b>Back to a normal day</b>Put things back</span></button>
       : <button className="act" aria-expanded={open === 'low'} onClick={() => flip('low')}><i aria-hidden="true"><Sym n="low" size={30} /></i><span><b>Low energy day</b>Keep the essentials</span></button>}</div>
     {open === 'low' && !low && <Low b={b} close={() => setOpen(null)} />}{open === 'gap' && <Gap close={() => setOpen(null)} />}</div>
 }

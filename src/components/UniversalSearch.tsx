@@ -1,4 +1,5 @@
 'use client'
+import { EmptyScene } from './PlannerScenes'
 import { useMemo, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { add, clock, fmt, span, today } from '@/lib/time'
@@ -84,7 +85,7 @@ export function UniversalSearch({ close }: { close: () => void }) {
     <div className="row lens search-filters" role="group" aria-label="Search category">{categories.filter(k=>k!=='Money'||!prefs().privateMoney).map(k=><button key={k} aria-pressed={actualKind===k} onClick={()=>{setKind(k);reset()}}>{k}</button>)}</div>
     <p className="soft small gapt" role="status">{matches.length?`${matches.length} ${matches.length===1?'result':'results'}`:'No matching items'}</p>
     <ul id="planner-search-results" className="search-results" role="listbox" aria-label="Search results">{results.map((r,i)=><li key={r.id} role="presentation"><button role="option" tabIndex={-1} aria-selected={i===selected} id={'search-result-'+i} data-active={i===selected} onMouseMove={()=>setActive(i)} onFocus={()=>setActive(i)} onClick={()=>choose(r)}><b>{r.title}</b><span className="soft">{r.kind} · {r.detail}</span></button></li>)}</ul>
-    {!results.length&&<p className="soft search-empty">Try a different word, date or category.</p>}
+    {!results.length&&<EmptyScene pose="detective">Try a different word, date or category.</EmptyScene>}
     {matches.length>limit&&<button className="quiet gapt" onClick={()=>setLimit(n=>n+40)}>Show more results ({matches.length-limit} remaining)</button>}
   </div>
 }

@@ -1,12 +1,12 @@
 import { add, clock, nowMin, sort, span, today, uid, type Block } from './time'
-import { bed, blocks, day, later, patchDay, setDay, setLater, ui, type Later } from './store'
+import { bed, blocks, day, later, patchDay, setDay, setLater, stored, ui, wake, type Later } from './store'
 import { isRep } from './repeat'
 import { APPT, carve, cat, DAYTIME, EASY, FIXED, JOB, onDay, protectedBlock, shove } from './engine'
 
 /* ---------- low energy day: keep the essentials, let the rest wait ---------- */
 const CARE = /\b(wake|ready|kids?|baby|school|medicine|meds|pills?|pick ?up|feed)\b/i
 /** What could wait today. Work, travel, meals, appointments, rest and anything started or marked all stay. */
-export const canWait = (b: Block[], now: number) => b.filter(o => o.a > now && !o.d && !o.x && !FIXED.test(o.t) && !APPT.test(o.t) && !DAYTIME.test(o.t) && !CARE.test(o.t) && !EASY.test(o.t) && cat(o.t) !== 'food')
+export const canWait = (b: Block[], now: number) => b.filter(o => !o.id.startsWith('rest-') && o.a > now && !o.d && !o.x && !FIXED.test(o.t) && !APPT.test(o.t) && !DAYTIME.test(o.t) && !CARE.test(o.t) && !EASY.test(o.t) && cat(o.t) !== 'food')
 /** Takes these out of today. One-off tasks get free time in the coming week; daily things simply skip a day. */
 export function lighten(out: Block[]): { moved: Block[]; skipped: Block[] } {
   const k = today(), gone = blocks(k).filter(b => out.some(o => o.id === b.id)), moved = gone.filter(b => b.n || isRep(b.id)), skipped = gone.filter(b => !moved.includes(b))
@@ -20,8 +20,11 @@ export function lighten(out: Block[]): { moved: Block[]; skipped: Block[] } {
 }
 /** Puts back the daily things that still have their time free. */
 export function restore() {
-  const k = today(), b = blocks(k), now = nowMin(), back = (day(k).low ?? []).filter(o => o.a > now && !b.some(x => x.a < o.z && x.z > o.a))
-  patchDay(k, { b: sort([...b, ...back]), low: undefined })
+  const k = today(), b = blocks(k), now = nowMin(), low = day(k).low ?? []
+  const back: Block[] = []
+  for (const o of sort([...low])) if (o.a > now && o.a >= wake(k) && o.z <= Math.min(1440, bed(k)) && ![...b, ...back].some(x => x.id === o.id || x.a < o.z && x.z > o.a)) back.push(o)
+  const remaining = low.filter(o => !back.includes(o))
+  patchDay(k, { b: sort([...b, ...back]), low: remaining.length ? remaining : undefined, energyApplied: back.length ? undefined : day(k).energyApplied, energyDeferred: day(k).energyDeferred?.filter(id => !back.some(o => o.id === id)) })
   return back
 }
 
@@ -37,7 +40,7 @@ export function picks(mins: number): { room: number; next?: Block; list: Pick[] 
   const desk = b.some(o => o.a <= now && o.z > now && JOB.test(o.t)), can = (t: string) => (!DAYTIME.test(t) || now >= 540 && now + 10 <= 1140) && !(desk && ['home', 'health', 'chill'].includes(cat(t)) && !DAYTIME.test(t))
   const mine = later().filter(i => { const t = i.timing; return can(i.t) && t?.start == null && (!t?.k || t.k === k) })
   const fit = mine.filter(i => i.m <= room).sort((x, y) => +!!y.from - +!!x.from || y.m - x.m)
-  const soon = b.filter(o => o.a > now && !o.d && !o.x && o.z - o.a <= room && can(o.t) && !FIXED.test(o.t) && !EASY.test(o.t) && cat(o.t) !== 'food')
+  const soon = b.filter(o => o.a > now && !o.d && !o.x && o.z - o.a <= room && can(o.t) && !FIXED.test(o.t) && !EASY.test(o.t) && !o.id.startsWith('rest-') && cat(o.t) !== 'food')
   const big = room >= 10 ? mine.filter(i => i.m > room) : []
   return { room, next, list: [
     ...fit.map((i): Pick => ({ from: 'list', id: i.id, t: i.t, m: i.m, why: i.from ? 'Left over from an earlier day. It fits now.' : 'From your waiting list. It fits now.' })),
@@ -47,6 +50,7 @@ export function picks(mins: number): { room: number; next?: Block; list: Pick[] 
 }
 /** Puts the pick on today's schedule from this minute and returns its block. */
 export function startPick(p: Pick, released?: string): Block | null {
+  if (stored().some(k => !!day(k).nap)) return null
   const k = today(), now = nowMin(), z = now + p.m, all = blocks(k), was = p.from === 'day' ? all.find(o => o.id === p.id) : undefined
   if (all.some(o => o !== was && o.a < z && o.z > now && guarded(o, k, released))) return null
   // what is on now makes room; what follows slides later if it can, or gets shorter

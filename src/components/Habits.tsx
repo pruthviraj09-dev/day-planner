@@ -1,4 +1,5 @@
 'use client'
+import { EmptyScene, PushSwitch } from './PlannerScenes'
 import { useEffect, useRef, useState } from 'react'
 import { Art } from './Art'
 import { showEdit } from './Editor'
@@ -48,8 +49,8 @@ export function Habits() {
         <button className="x" aria-label={`Change ${h.t}`} title="Change" onClick={() => setEdit(h)}><Sym n="edit" size={18} /></button><button className="x" aria-label={`Remove ${h.t}`} onClick={() => change(() => setHabits(list.filter(x => x.id !== h.id)), `${h.t} removed.`)}><Sym n="x" size={18} /></button></div>
         <div className="weeks">{ORDER.map(d => <small key={d} className="soft" aria-hidden="true">{D[d][0]}</small>)}{Array.from({ length: 28 }, (_, i) => add(mon, i - 21)).map(k => { const on = habitDue(h, k), past = k <= t0, edit = on && past && k > add(t0, -7), c = habitDone(h.id, k)
           return edit ? <button key={k} aria-pressed={c} className={k === t0 ? 'now' : ''} aria-label={`${h.t}, ${fmt(k, { weekday: 'long', day: 'numeric', month: 'long' })}`} onClick={() => flip(h, k)}>{date(k).getDate()}</button> : <i key={k} className={c ? 'c' : on ? past ? 'o' : 'f' : ''} /> })}</div>
-        {isDue ? <button className={ok ? 'quiet' : 'main'} aria-pressed={ok} onClick={() => flip(h, t0)}><Sym n="done" />{ok ? 'Done today' : 'Did it today'}</button> : <p className="soft rest">Not due today.</p>}</li> })}</ul>
-      : <p className="panel gapt">No habits yet. Pick one small thing below and start there.</p>}
+        {isDue ? <button className={ok ? 'quiet' : 'main'} aria-pressed={ok} onClick={() => flip(h, t0)}><PushSwitch />{ok ? 'Done today' : 'Did it today'}</button> : <p className="soft rest">Not due today.</p>}</li> })}</ul>
+      : <div className="panel gapt"><EmptyScene pose="gardener">No habits yet. Pick one small thing below and start there.</EmptyScene></div>}
     {ideas.length > 0 && <section className="sheet flat"><div className="lede"><h2>Easy ones to start with</h2></div><ul className="prints">{ideas.map(i => <li key={i.t}><button className="print" onClick={() => create(i)}><Art t={i.t} /><b>{i.t}</b><span>{when0(i)}</span></button></li>)}</ul></section>}
     <section className="panel maker"><div className="print" aria-hidden="true"><Art t={t || 'Habit'} /><b>{t || 'Your habit'}</b><span>{days.length ? when0({ t, m, days, when }) : 'Pick a day'}</span></div><div><h2>Add your own</h2><form className="stack" onSubmit={e => { e.preventDefault(); if (t.trim() && days.length) { create({ t: t.trim(), m, days, when }); setT('') } }}>
       <Fields f={{ t, m, days, when }} set={p => { if (p.t != null) setT(p.t); if (p.m) setM(p.m); if (p.days) setDays(p.days); if (p.when) setWhen(p.when) }} />

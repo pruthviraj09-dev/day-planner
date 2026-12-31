@@ -1,12 +1,13 @@
 'use client'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { clock, today, type Block } from '@/lib/time'
-import { bed, day, isOff, patchDay, prefs, setUI, wake } from '@/lib/store'
+import { bed, sleepLength, day, isOff, patchDay, prefs, setUI, wake } from '@/lib/store'
 import { poseFor } from '@/lib/me'
 import { cat, CATS } from '@/lib/engine'
 import { sky, words } from '@/lib/sky'
 import { Landscape } from './Landscape'
 import { Me } from './Me'
+import { Standing } from './Walker'
 import { Art } from './Art'
 import { Sym } from './Sym'
 
@@ -42,7 +43,7 @@ export function Town({ k, b, now }: { k: string; b: Block[]; now: number }) {
   }, [left])
   const code = day(k).weatherCode
   const night = bed(k)
-  const stops: Block[] = [...b, { t: 'Sleep', a: night, z: night + 480, id: 'sleep' }]
+  const stops: Block[] = [...b, { t: 'Sleep', a: night, z: night + sleepLength(k), id: 'sleep' }]
   const active = stops.findIndex(o => o.a <= now && now < o.z && !o.d && !o.x)
   const next = stops.findIndex(o => o.a >= now && !o.d && !o.x)
   const live = current ? (active >= 0 ? active : next >= 0 ? next : b.length) : 0
@@ -148,9 +149,9 @@ export function Town({ k, b, now }: { k: string; b: Block[]; now: number }) {
         })}
       </ol>
       <div data-riding={pose === 'ride'} data-facing-left={moving && facingLeft && !depart} className={depart ? 'traveller leaving' : 'traveller'} onAnimationEnd={e => { if (e.animationName === 'depart') setDepart(false) }}>
-        {depart && <span aria-hidden="true">💼</span>}
+        {depart && <span className="briefcase" aria-hidden="true">💼</span>}
         {pose === 'ride' && code != null && code >= 51 && <i className="umbrella" aria-hidden="true" />}
-        <Me key={pose} p={pose} className={pose === 'ride' ? 'scooting' : 'parked'} />
+        {pose === 'ride' ? <Me p="ride" className="scooting" /> : <Standing key={pose} p={pose} />}
       </div>
       {isOff(k) && <span className="balloon" aria-hidden="true" />}
     </Landscape>

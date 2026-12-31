@@ -1,8 +1,9 @@
 'use client'
+import { CalendarPull, EmptyScene } from './PlannerScenes'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { add, clock, date, fmt, key, nowMin, readTask, span, today, type Block } from '@/lib/time'
-import { prefs, bed, blocks, change, holidays, isOff, leaves, say, setHolidays, setUI, ui, wake } from '@/lib/store'
+import { prefs, bed, blocks, day, change, holidays, isOff, leaves, say, setHolidays, setUI, ui, wake } from '@/lib/store'
 import { useStore } from '@/lib/use-store'
 import { cat, CATS, good, stretch } from '@/lib/engine'
 import { addTo, comingUp, monthFacts, moveDay } from '@/lib/dates'
@@ -56,7 +57,7 @@ export function Calendar() {
   useEffect(() => { const el = strip.current, c = el?.children[month] as HTMLElement | undefined; if (el && c) el.scrollLeft = c.offsetLeft - (el.clientWidth - c.offsetWidth) / 2 }, [month])
   const f = monthFacts(k), ahead = comingUp()
   return <div className="w page cal">
-    <div className="calhead" {...swipe}><h1>{view === 'month' ? <>{fmt(k, { month: 'long' })} <em>{d.getFullYear()}</em></> : <>{fmt(days[0], { day: 'numeric', month: 'short' })} <em>to {fmt(days[6], { day: 'numeric', month: 'short' })}</em></>}</h1>
+    <div className="calhead" {...swipe}><h1><CalendarPull month={k.slice(0, 7)} />{view === 'month' ? <>{fmt(k, { month: 'long' })} <em>{d.getFullYear()}</em></> : <>{fmt(days[0], { day: 'numeric', month: 'short' })} <em>to {fmt(days[6], { day: 'numeric', month: 'short' })}</em></>}</h1>
       <div className="row"><div className="ampm" role="group" aria-label="View"><button aria-pressed={view === 'month'} onClick={() => setView('month')}>Month</button><button aria-pressed={view === 'week'} onClick={() => setView('week')}>Week</button></div>
         <button className="quiet" aria-label="Earlier" onClick={() => shift(-1)}><Sym n="prev" /></button><button className="quiet" onClick={() => setK(today())}><Sym n="today" />Today</button><button className="quiet" aria-label="Later" onClick={() => shift(1)}><Sym n="next" /></button><PlanButton /></div></div>
     <p className="soft">{f.work} work days and {f.off} days off{f.holidays ? `, with ${f.holidays} ${f.holidays === 1 ? 'holiday' : 'holidays'}` : ''}.{f.best.n >= 3 ? ` Longest break: ${f.best.n} days from ${fmt(f.best.from, { weekday: 'long', day: 'numeric', month: 'short' })}.` : ''}</p>
@@ -66,7 +67,7 @@ export function Calendar() {
     <LeaveCard show={x => { setK(x); scrollTo({ top: 0, behavior: prefs().reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }) }} />
     <section className="sheet flat"><div className="lede"><h2>Coming up</h2></div>
       {ahead.length ? <ol className="prints">{ahead.slice(0, 14).map((c, i) => <li key={c.k + (c.o?.id ?? i)}><button className="print" onClick={() => { setK(c.k); scrollTo({ top: 0, behavior: prefs().reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }) }}><Art t={c.o ? c.t : 'Holiday'} /><em>{away(c.k)}</em><b>{c.t}</b><span>{fmt(c.k, { weekday: 'short', day: 'numeric', month: 'short' })}{c.o ? `, ${clock(c.o.a)}` : ''}</span></button></li>)}</ol>
-        : <p className="soft lede">Holidays and anything you add to a day will show up here.</p>}</section>
+        : <EmptyScene pose="pjsleepy">Holidays and anything you add to a day will show up here.</EmptyScene>}</section>
   </div>
 }
 type Tools = { set: (k: string) => void; open: (k: string, id?: string | null) => void; lift: (o: Block, k: string) => object; land: (k: string) => object; over: string | null }
@@ -116,7 +117,7 @@ function Preview({ k, open }: { k: string; open: Tools['open'] }) {
     say(at ? `${task.t} is on ${fmt(at.k, { weekday: 'long', day: 'numeric', month: 'short' })} at ${clock(at.a)}.` : `No free time for ${task.t} then. It is on your Tasks page.`, true); setText('')
   }
   const [p, line] = mood(k)
-  return <aside id="calendar-preview" tabIndex={-1} className="peek"><Buddy p={p} say={line} /><section className="panel">
+  return <aside id="calendar-preview" tabIndex={-1} className="peek"><Buddy p={p} say={line} mood={day(k).mood} /><section className="panel">
     <div className="head"><div><p className="when">{away(k)}</p><h2>{fmt(k, { weekday: 'long', day: 'numeric', month: 'long' })}</h2></div></div>
     {hol[k] && <div className="holcard"><Art t="Holiday" /><p><b>{hol[k]}</b>Company holiday, no work.</p></div>}
     {k in leaves() && !hol[k] && <div className="holcard"><Art t="Holiday" /><p><b>Your leave</b>No work that day.</p></div>}

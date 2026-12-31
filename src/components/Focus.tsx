@@ -1,7 +1,8 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { clock, nowMin, span, today } from '@/lib/time'
-import { blocks, prefs, setPrefs, setUI, ui } from '@/lib/store'
+import { blocks, prefs, say, setPrefs, setUI, ui } from '@/lib/store'
+import { activeNap } from '@/lib/energy'
 import { JOB } from '@/lib/engine'
 import { chime, hush, play, volume, type Sound } from '@/lib/sound'
 import { begin, endRun, extend, finish, timer, useTick } from './hooks'
@@ -31,6 +32,7 @@ export function Focus() {
     return () => { gone = true; document.removeEventListener('visibilitychange', ask); void lock?.release() }
   }, [running])
   const start = () => {
+    if (activeNap()) { say('End your nap before starting focus.'); return }
     const t = text.trim() || 'Focus'
     if (cur && t === cur.t && m === 0 && !JOB.test(cur.t)) return begin(cur)
     const n = m || left || 25; setUI({ run: { k: today(), id: '', t, m: n, end: Date.now() + n * 60e3, part: true } })

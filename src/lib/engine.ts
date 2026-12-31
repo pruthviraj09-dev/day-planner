@@ -1,6 +1,6 @@
 import { known } from './known'
 import { add, date, nowMin, pieces, sort, span, today, uid, type Block, type Task } from './time'
-import { bed, blocks, holidays, isOff, prefs, wake } from './store'
+import { bed, blocks, day, holidays, isOff, prefs, wake } from './store'
 
 export const FIXED = /\b(work|office|shift|meeting|commute|stand-?up|class|school|doctor|dentist|appointment|interview|flight|wake)\b/i
 export const JOB = /\b(work|office|shift)\b/i
@@ -24,7 +24,7 @@ export const cat = (t: string): Cat =>
     : /gym|workout|walk|run\b|yoga|exercise|stretch|meditat|doctor|dentist|swim|water/i.test(t) ? 'health' : EASY.test(t) ? 'chill'
       : /clean|laundry|chore|grocer|dishes|\bshop|wake|ready|\brent|\bbill/i.test(t) ? 'home' : known(t)?.cat ?? 'other'
 
-export const protectedBlock = (o: Block) => !!(o.d || o.x || o.n || /^[ph]/.test(o.id) || FIXED.test(o.t))
+export const protectedBlock = (o: Block) => !!(o.id.startsWith('rest-') || o.d || o.x || o.n || /^[ph]/.test(o.id) || FIXED.test(o.t))
 
 const names = (a: string[]) => a.length < 3 ? a.join(' and ') : `${a[0]}, ${a[1]} and ${a.length - 2} more`
 export const carve = (b: Block[], a: number, z: number) => {
@@ -40,7 +40,7 @@ export function shove(b: Block[], s: number, m: number, lim: number): { b: Block
   for (const o of b) {
     if (o.a < s || o.a >= cur) { out.push(o); continue }
     const by = cur - o.a
-    if (FIXED.test(o.t) || o.d || o.x || o.z + by > lim) return null
+    if (o.id.startsWith('rest-') || FIXED.test(o.t) || o.d || o.x || o.z + by > lim) return null
     out.push({ ...o, a: cur, z: o.z + by }); moved.push([o.t, by]); cur = o.z + by
   }
   return { b: out, moved }
@@ -122,7 +122,7 @@ export const slot = (o: Option) => {
 /** Drag or resize: into free time, or pushing what follows; null when it would hit something fixed or sleep. */
 export function move(k: string, id: string, a: number, z: number): Block[] | null {
   const all = blocks(k), me = all.find(b => b.id === id), rest = all.filter(b => b.id !== id), lim = Math.min(1440, bed(k))
-  if (!me || !Number.isFinite(a) || !Number.isFinite(z) || z <= a || a < Math.min(wake(k), me.a) || z > lim) return null
+  if (!me || me.id === day(k).nap?.id || !Number.isFinite(a) || !Number.isFinite(z) || z <= a || a < Math.min(wake(k), me.a) || z > lim) return null
   const nb = rest.some(o => o.a < z && o.z > a) ? shove(rest, a, z - a, lim)?.b : rest
   return nb ? sort([...nb, { ...me, a, z }]) : null
 }
@@ -137,7 +137,7 @@ export function aim(k: string, id: string, a: number, z: number): { a: number; z
 
 /** Running late: whatever is on now takes `by` more minutes and the rest of the day is laid out again. Easy things shrink first, then drop; tasks go to the waiting list. */
 export function runLate(all: Block[], now: number, by: number, lim: number): { b: Block[]; shorter: string[]; dropped: Block[] } {
-  const past = all.filter(b => b.z <= now || (b.d || b.x) && b.a <= now), rest = all.filter(b => !past.includes(b)), firm = rest.filter(b => (APPT.test(b.t) || b.d || b.x) && b.a > now)
+  const past = all.filter(b => b.z <= now || (b.d || b.x) && b.a <= now), rest = all.filter(b => !past.includes(b)), firm = rest.filter(b => b.id.startsWith('rest-') || (APPT.test(b.t) || b.d || b.x) && b.a > now)
   let line = rest.filter(b => !firm.includes(b))
   const shorter: string[] = [], dropped: Block[] = []
   const lay = () => {

@@ -1,20 +1,31 @@
-import { add, clock, date, span, today, SLEEP } from './time'
-import { blocks, day, patchDay, plan, wake } from './store'
+import { add, clock, date, span, today, nowMin, SLEEP } from './time'
+import { bed, blocks, day, patchDay, plan, wake } from './store'
 import { FIXED } from './engine'
 import { slips } from './track'
 
 /* ---------- sleep: asked in the morning, counted from midnight, so 11 pm is -60 ---------- */
-export const planned = (k: string): [number, number] => [wake(k) - SLEEP, wake(k)]
-export const askSleep = (k: string, now: number) => k === today() && !!plan() && plan()!.from < k && now >= 240 && now < 840 && !day(k).slept && !day(k).sleepSeen
+export const planned = (k: string): [number, number] => { const goal = day(k).sleepGoal; const up = goal != null && Number.isInteger(goal) && goal >= 0 && goal < 1440 ? goal : wake(k); return [up - SLEEP, up] }
+export const scheduledSleep = (k: string): [number, number] => [bed(add(k, -1)) - 1440, wake(k)]
+export const askSleep = (k: string, now: number) => k === today() && !!plan() && plan()!.from < k && now >= Math.max(240, wake(k)) && now < 840 && day(k).sleepStart == null && !day(k).slept && !day(k).sleepSeen
 /** From clock times. Null if that is not a night. */
-export function night(bed: number, up: number): [number, number] | null { const a = bed >= 720 ? bed - 1440 : bed, n = up - a; return n >= 30 && n <= 960 ? [a, up] : null }
-export const setSleep = (k: string, v: [number, number]) => patchDay(k, { slept: v })
+export function validSleep(a: number, up: number): boolean {
+  return Number.isInteger(a) && Number.isInteger(up) && a >= -1440 && a < 1440 && up >= 0 && up < 1440 && up - a >= 30 && up - a <= 960
+}
+export function night(bed: number, up: number, previous = bed >= 720): [number, number] | null {
+  const a = previous ? bed - 1440 : bed
+  return Number.isInteger(bed) && bed >= 0 && bed < 1440 && validSleep(a, up) ? [a, up] : null
+}
+export function recordedSleep(k: string) {
+  const s = day(k).slept
+  return s && validSleep(s[0], s[1]) ? s : undefined
+}
+export const setSleep = (k: string, v: [number, number]) => { if (validSleep(...v) && (k < today() || k === today() && v[1] <= nowMin())) patchDay(k, { slept: v, sleepStart: undefined, sleepGoal: planned(k)[1] }) }
 const LATE = 20, SHORT = SLEEP - 45
 const time = (m: number) => clock((m + 1440) % 1440), mean = (l: number[]) => Math.round(l.reduce((a, b) => a + b, 0) / l.length), near = (m: number) => Math.round(m / 5) * 5
 const times = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`, nights = (n: number) => `${n} ${n === 1 ? 'night' : 'nights'}`
 
 export function sleepWeek(m: string, size = 7) {
-  const l = Array.from({ length: size }, (_, i) => add(m, i)).map(k => ({ k, s: day(k).slept, p: planned(k) })), on = l.filter((x): x is typeof x & { s: [number, number] } => !!x.s)
+  const l = Array.from({ length: size }, (_, i) => add(m, i)).map(k => ({ k, s: k <= today() ? recordedSleep(k) : undefined, p: planned(k) })), on = l.filter((x): x is typeof x & { s: [number, number] } => !!x.s)
   if (!on.length) return null
   const bed = on.map(x => x.s[0] - x.p[0]).filter(x => x >= LATE), up = on.map(x => x.s[1] - x.p[1]).filter(x => x >= LATE), len = on.map(x => x.s[1] - x.s[0]), short = len.filter(x => x < SHORT)
   return { days: l.map(x => ({ k: x.k, m: x.s ? x.s[1] - x.s[0] : null })), n: on.length, avg: mean(len), bed: { n: bed.length, by: bed.length ? near(mean(bed)) : 0 }, up: { n: up.length, by: up.length ? near(mean(up)) : 0 }, short: short.length, least: Math.min(...len), debt: len.reduce((s, x) => s + Math.max(0, SLEEP - x), 0) }

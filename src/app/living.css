@@ -275,7 +275,7 @@ nav.dock .capture-button {
 .town .traveller[data-facing-left=true] { scale:-1 1 }
 .town .scooting { width:100%; height:100% }
 .traveller .me { margin:auto; max-width:100% }
-.traveller span { position:absolute; top:48%; left:0; font-size:1.4rem; z-index:1 }
+.traveller .briefcase { position:absolute; top:48%; left:0; font-size:1.4rem; z-index:1 }
 .town .leaving { animation:depart 1.6s ease-in-out }
 @keyframes depart {
   15% { transform:rotate(-8deg) }
@@ -307,7 +307,7 @@ nav.dock .capture-button {
 }
 @media(prefers-reduced-motion:reduce) {
   .town .leaving,.facade[data-done=true] .art:before { animation:none }
-  .droplets,.traveller span { display:none }
+  .droplets,.traveller .briefcase { display:none }
 }
 
 main[data-period="dawn"] { --light:#ffbb8e }
@@ -350,11 +350,17 @@ main[data-period] {
 }
 
 /* PFP cutouts sit on the edge of the paper. */
-.room-buddy .me,.capture-guide .me,.stargazer .me,.town .parked,.drawer-links .me {
+.room-buddy .standing,.capture-guide .me,.stargazer .me,.town .traveller[data-riding=false]>:is(.standing,.me),.drawer-links .me {
   filter:drop-shadow(1.5px 0 #fff9ea) drop-shadow(-1.5px 0 #fff9ea) drop-shadow(0 -1.5px #fff9ea) drop-shadow(0 3px 1px #102b4420);
   transform-origin:bottom center;
 }
-.room-buddy .me { margin:auto; max-width:100% }
+.standing { display:block; aspect-ratio:7/10; height:100%; max-width:100%; pointer-events:none }
+.standing>svg { display:block; width:100%; height:100% }
+.standing image { clip-path:inset(0 round 0 0 14% 14%) fill-box }
+.room-buddy .standing,.town .standing { margin:auto }
+.postcard .standing { position:absolute; bottom:4%; right:4%; width:32%; height:90% }
+.town .traveller[data-riding=false]:has(.standing) { height:4.25rem }
+.lvlup .standing { height:min(16rem,32dvh); animation:pop2 .7s cubic-bezier(.2,1.5,.4,1) both }
 .capture { position:relative }
 .capture-guide {
   display:flex; align-items:end; justify-content:center; height:5.2rem; margin-bottom:-.95rem;
@@ -381,11 +387,11 @@ main[data-period] {
 .stargazer i:after { right:0; rotate:30deg }
 .quiet-sky { text-align:center }
 .quiet-sky img { height:6rem; margin:0 auto .6rem }
-.town .parked { border-radius:0 0 42% 42% }
+.town .traveller[data-riding=false]>.me { border-radius:0 0 42% 42% }
 .drawer-links :is(a,button) { overflow:hidden; padding-block:.55rem; gap:1.3rem }
 .drawer-links .me { width:4.5rem; margin-bottom:-.55rem; height:4rem }
 @media(prefers-reduced-motion:no-preference) {
-  .room-buddy .me,.capture-guide .me,.town .parked { animation:pop-in .32s cubic-bezier(.2,1.5,.5,1) }
+  .room-buddy .standing,.capture-guide .me,.town .traveller[data-riding=false]>:is(.standing,.me) { animation:pop-in .32s cubic-bezier(.2,1.5,.5,1) }
   .paper-plane { animation:launch-plane .65s ease-out backwards }
   .stargazer i { animation:glint 3.4s ease-in-out infinite }
   .drawer-links :is(a,button):is(:hover,:focus-visible) img { transform:rotate(-6deg) scale(1.08) }
@@ -745,7 +751,7 @@ dialog.paper { width:min(28rem,calc(100vw - 1.25rem)); padding:1.4rem 1.5rem; bo
 
 .garden { display:grid; grid-template-columns:17rem minmax(0,1fr); gap:1.4rem; margin-top:1rem }
 .treeplot { position:relative; min-height:13rem; border-radius:.9rem; overflow:hidden; background:linear-gradient(#a9dcf2 0 72%,#8ccf7e 72%) }
-.treeplot .me { position:absolute; left:2%; bottom:0; height:68%; width:auto }
+.treeplot .standing { position:absolute; left:4%; bottom:5%; height:74%; max-width:42%; z-index:1 }
 .treeplot .tree { position:absolute; right:4%; bottom:5%; height:84%; width:auto }
 .tree { display:block; overflow:visible }
 .tree .crown { transform-origin:60px 116px; animation:sway 5s ease-in-out infinite }
@@ -895,3 +901,263 @@ dialog.paper { width:min(28rem,calc(100vw - 1.25rem)); padding:1.4rem 1.5rem; bo
 .htop:has(.x + .x) > .art + div { margin-left:.5rem }
 .habsheet .lens { margin-top:.3rem }
 .habsheet .dots { margin-top:.3rem }
+
+/* The cutout walks end to end along an indeterminate strip of tape. */
+.planner-track {
+  --walk-duration:1.92s;
+  position:relative; width:min(16rem,72vw); height:.85rem; margin-top:6rem;
+  border-radius:1rem; background:var(--tint); box-shadow:inset 0 0 0 1px var(--line);
+}
+.planner-track span {
+  display:block; position:relative; width:50%; height:100%; border-radius:inherit;
+  background:repeating-linear-gradient(120deg,#ffcc57 0 .55rem,#ffad45 .55rem 1.1rem);
+}
+.walker {
+  display:block; position:absolute; bottom:0; height:4.15rem; width:auto; aspect-ratio:3/5;
+  overflow:visible; filter:drop-shadow(0 1px 1px #17122c40);
+}
+.planner-track .walker { height:6rem; bottom:95%; left:100%; translate:-50% 0; transform-origin:center }
+.stride-near,.stride-far { transform-origin:60px 109px }
+.stride-near { rotate:-19deg }
+.stride-far { rotate:19deg }
+.stride-knee { transform-origin:60px 145px }
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=reduced]) .walker:is([data-action=walk],[data-action=sweep],[data-action=climb]) .stride-near,
+  :root:not([data-motion=reduced]) .walker:is([data-action=walk],[data-action=sweep],[data-action=climb]) .stride-far { animation:walk-hip .64s ease-in-out infinite }
+  :root:not([data-motion=reduced]) .walker:is([data-action=walk],[data-action=sweep],[data-action=climb]) .stride-knee { animation:walk-knee .64s ease-in-out infinite }
+  :root:not([data-motion=reduced]) .walker:is([data-action=walk],[data-action=sweep],[data-action=climb]) :is(.stride-far,.stride-far .stride-knee) { animation-delay:-.32s }
+  :root:not([data-motion=reduced]) .walker:is([data-action=walk],[data-action=sweep],[data-action=climb]) .stride-coat { animation:walk-bob .32s ease-in-out infinite }
+  :root:not([data-motion=reduced]) .planner-track .walker { animation:turn-around calc(2 * var(--walk-duration)) steps(1,end) infinite }
+}
+@keyframes walk-hip { 0%,100% { rotate:-22deg } 50% { rotate:21deg } }
+@keyframes walk-knee { 0%,40%,100% { rotate:0deg } 68% { rotate:35deg } }
+@keyframes walk-bob { 50% { translate:0 -3px } }
+@keyframes turn-around { 50% { scale:-1 1 } }
+.empty-scene { display:flex; align-items:center; gap:1rem; margin-block:.85rem .35rem }
+.empty-scene p { margin:0; min-width:0 }
+.empty-scene>span {
+  display:grid; place-items:end center; flex:none; width:clamp(4rem,17vw,5.7rem);
+  background:radial-gradient(ellipse 50% 87% at bottom,#ffcd67 99%,transparent);
+  border-bottom:3px solid #b97539; border-radius:0 0 .4rem .4rem;
+}
+.empty-scene>span .me { width:100%; height:clamp(4.2rem,18vw,6rem); transform-origin:bottom }
+:is(.empty-scene,.done-stamp) .me {
+  filter:drop-shadow(1.5px 0 #fff9ea) drop-shadow(-1.5px 0 #fff9ea) drop-shadow(0 -1.5px #fff9ea) drop-shadow(0 2px 1px #102b4430);
+}
+.page-crossing,.done-stamp { display:none; position:fixed; pointer-events:none; z-index:6 }
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=reduced]) .planner-track span { animation:tape-slide var(--walk-duration) linear infinite alternate }
+  :root:not([data-motion=reduced]) .empty-scene .me { animation:pop-in .34s ease-out }
+  :root:not([data-motion=reduced]) .page-crossing {
+    display:flex; justify-content:space-between; top:calc(var(--toolbar-height,3rem) + .5rem);
+    left:50%; translate:-50%; width:12rem; animation:door-visit 1.12s both;
+  }
+  .page-crossing span {
+    position:relative; width:6rem; height:4.8rem; overflow:hidden;
+    border-bottom:3px solid #cb8042;
+  }
+  .page-crossing span::before {
+    content:""; position:absolute; inset:0 0 0 auto; width:2.85rem; border:3px solid #ffce78;
+    border-bottom:0; border-radius:2rem 2rem 0 0; background:linear-gradient(90deg,#372b55 68%,#9268ac 68%);
+  }
+  .page-crossing span+span::before { right:auto; left:0; scale:-1 1 }
+  .page-crossing .walker { animation:door-run .56s linear both }
+  .page-crossing span+span .walker { animation-direction:reverse; animation-delay:.56s; right:0; --stride:-4.4rem }
+  :root:not([data-motion=reduced]) .done-stamp {
+    display:grid; justify-items:center; translate:-50% -75%; animation:stamp-visit .95s both;
+  }
+  .done-stamp .me { height:4rem; animation:stamp-tap .34s both; transform-origin:bottom }
+  .done-stamp b {
+    background:#f5fff3; border:3px double; color:#106343; border-radius:.4rem;
+    padding:.1rem .55rem; letter-spacing:.1em; font:900 1rem var(--head),sans-serif;
+    text-transform:uppercase; rotate:-9deg; animation:stamp-print .2s .2s both;
+  }
+}
+@keyframes tape-slide { from { width:0% } to { width:100% } }
+@keyframes door-visit { 0%,100% { opacity:0 } 12%,80% { opacity:1 } }
+@keyframes door-run {
+  0% { translate:0 0 }
+  72% { opacity:1; scale:1 }
+  100% { translate:var(--stride,4.4rem) 0; scale:.78; opacity:0 }
+}
+@keyframes stamp-visit { 0%,100% { opacity:0 } 12%,75% { opacity:1 } }
+@keyframes stamp-tap { from { translate:0 -1rem; rotate:-16deg } 60% { translate:0 .35rem; rotate:12deg } }
+@keyframes stamp-print { from { opacity:0; scale:1.6 } 60% { opacity:1; scale:.9 } }
+
+/* Mood stickers sit above the cap, outside the bouncing portrait. */
+.mood-sky {
+  display:block; width:3.8rem; height:2.1rem; overflow:visible; pointer-events:none;
+  filter:drop-shadow(0 1px 0 #fff8dc) drop-shadow(0 2px 2px #29174126);
+}
+.buddy .body:has(>.mood-sky) { margin-top:2.5rem }
+.body>.mood-sky { position:absolute; left:50%; translate:-50%; bottom:calc(100% + .22rem) }
+.moods .mood-sky { width:min(100%,3rem); height:1.7rem; margin-bottom:.22rem }
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=reduced]) :is(.body,.moods [aria-pressed=true],.moods button:hover) .sky-stars {
+    animation:sky-float 2.4s ease-in-out infinite;
+  }
+  :root:not([data-motion=reduced]) :is(.body,.moods [aria-pressed=true],.moods button:hover) .sky-rays {
+    animation:sky-spin 16s linear infinite;
+  }
+  :root:not([data-motion=reduced]) :is(.body,.moods [aria-pressed=true],.moods button:hover) .sky-rain {
+    animation:sky-drip 1.3s ease-in infinite;
+  }
+}
+@keyframes sky-float { 50% { transform:translateY(3px); fill:#fff095 } }
+@keyframes sky-spin { to { transform:rotate(360deg) } }
+@keyframes sky-drip { from { opacity:0; transform:translate(1px,-2px) } 35% { opacity:1 } to { opacity:0; transform:translate(-2px,4px) } }
+
+.stagebox[data-lift=true] .pricetag {
+  left:auto; right:5%; top:auto; bottom:32%; max-width:90%; overflow-wrap:anywhere; rotate:5deg;
+}
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=reduced]) .stagebox[data-lift=true] :is(.pricetag,.me) { animation:price-lift 1.15s ease-in-out 2 }
+}
+@keyframes price-lift { 20% { translate:0 .25rem } 55%,75% { translate:0 -1.2rem } }
+
+/* Keep the real input in the tab order and let its state drive the scene. */
+.push-label { position:relative; cursor:pointer }
+.check.push-label>input { position:absolute; opacity:0; width:4rem; height:2.25rem }
+.push-switch { display:inline-block; flex:none; width:4rem; height:2.25rem; position:relative; pointer-events:none }
+.push-label input:focus-visible+.push-switch { outline:2px solid currentColor; outline-offset:3px; border-radius:.5rem }
+.push-track {
+  position:absolute; display:block; right:0; top:.32rem; width:2.8rem; height:1.34rem;
+  background:#6a7384; border:1px solid #24324a; border-radius:2rem;
+}
+.push-knob {
+  position:absolute; display:block; left:.1rem; top:50%; translate:0 -50%;
+  width:1rem; height:1rem; background:#fffaf0; box-shadow:0 1px 3px #0006; border-radius:50%;
+}
+.push-knob .walker { height:2.15rem; right:89%; top:-.24rem; transform-origin:bottom }
+:is([aria-pressed=true]>.push-switch,input:checked+.push-switch) .push-track { background:#167957 }
+:is([aria-pressed=true]>.push-switch,input:checked+.push-switch) .push-knob { translate:1.45rem -50% }
+.calendar-pull { display:inline-block; position:relative; width:1.75em; height:1.6em; vertical-align:bottom; pointer-events:none }
+.calendar-pull .walker { height:100%; left:0 }
+.working-arm { transform-origin:66px 66px }
+.old-sheet { opacity:0 }
+.sweep-area { position:relative; isolation:isolate }
+.broom-pass { position:absolute; inset:0; z-index:1; pointer-events:none }
+.broom-pass .walker { height:4rem; top:0; left:-2.6rem }
+.sweep-area[data-sweeping=true] { min-height:4rem; overflow:clip }
+.straw-broom { transform-origin:105px 65px }
+.task-umbrella { display:inline-block; flex:none; width:2.25rem; height:2rem; vertical-align:middle; position:relative }
+.task-umbrella .me { width:100%; height:100%; object-fit:contain }
+.blk.tiny .task-umbrella { width:1.32rem; height:1.15rem }
+.tchip .task-umbrella { width:2rem; height:1.7rem }
+.bars i:has(>.chart-climb) { position:relative }
+.chart-climb { display:none; position:absolute; inset:0; pointer-events:none; z-index:1 }
+.chart-climb .walker { height:2.7rem; top:0; left:50%; translate:-50% -60% }
+.chart-climb .working-arm { rotate:-54deg }
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=reduced]) .push-knob { transition:translate .52s cubic-bezier(.4,0,.25,1) }
+  :root:not([data-motion=reduced]) .push-knob .walker { transition:rotate .45s }
+  :root:not([data-motion=reduced]) :is([aria-pressed=true]>.push-switch,input:checked+.push-switch) .walker { rotate:6deg }
+  :root:not([data-motion=reduced]) .calendar-pull[data-pull=true] .working-arm { animation:pull-month .85s ease-out both }
+  :root:not([data-motion=reduced]) .calendar-pull .old-sheet { animation:release-sheet .85s ease-in both }
+  :root:not([data-motion=reduced]) .broom-pass { animation:sweep-across 1s linear both }
+  :root:not([data-motion=reduced]) .broom-pass .straw-broom { animation:brush .26s ease-in-out 4 }
+  :root:not([data-motion=reduced]) .sweep-area[data-sweeping=true] .didlist { animation:sweep-list 1s linear both }
+  :root:not([data-motion=reduced]) .chart-climb:not([hidden]) { display:block; opacity:0 }
+  :root:not([data-motion=reduced]) .chart-climb[data-visible]:not([hidden]) { animation:scale-bar 1.6s ease-out both }
+  :root:not([data-motion=reduced]) .chart-climb[data-visible] .working-arm { animation:reach-up .32s ease-in-out 4 }
+}
+@keyframes pull-month {
+  0%,20% { transform:rotate(0) }
+  60% { transform:translateY(17px) rotate(32deg) }
+  85% { transform:rotate(-5deg) }
+}
+@keyframes release-sheet {
+  0%,55% { opacity:1; transform:translateY(0) }
+  85%,100% { opacity:0; transform:translateY(68px) }
+}
+@keyframes sweep-across {
+  from { translate:0 0; opacity:0 }
+  10%,85% { opacity:1 }
+  to { translate:100% 0; opacity:0 }
+}
+@keyframes brush { 50% { rotate:-16deg } }
+@keyframes sweep-list { from { clip-path:inset(0) } to { clip-path:inset(0 0 0 100%) } }
+@keyframes scale-bar {
+  from { translate:0 100%; opacity:0 }
+  12% { opacity:1 }
+  75%,85% { translate:0 0; opacity:1 }
+  to { translate:0 0; opacity:0 }
+}
+@keyframes reach-up { 50% { rotate:2deg } }
+
+.sleep-energy { display:grid; grid-template-columns:minmax(0,1fr); gap:.8rem; min-width:0 }
+.energy-head { display:flex; align-items:center; gap:1rem; flex-wrap:wrap }
+.energy-head>div:nth-child(2) { flex:1 1 11rem }
+.energy-sky {
+  flex:none; position:relative; display:grid; place-items:end center; height:7.3rem; width:7.5rem;
+  overflow:hidden; border-radius:4rem 4rem 1rem 1rem;
+  background:radial-gradient(circle at 76% 28%,#ffe07c 0 10%,transparent 11%),linear-gradient(#97d8f6,#ffecd0 81%,#99c388 82%);
+}
+.energy-sky .standing { position:relative; height:6.95rem; margin-bottom:.2rem; transform-origin:bottom }
+.energy-sky .me { position:relative; height:5.9rem; width:100% }
+.sleep-energy[data-night=true] .energy-sky {
+  background:radial-gradient(circle at 28% 25%,#fff3bd 0 9%,transparent 10%),radial-gradient(#fff7c5 1px,transparent 1px) 0 0/23px 27px,linear-gradient(#172446,#625793);
+}
+.energy-meter { flex:0 1 13rem; min-width:9rem; --charge:#29956f }
+.energy-meter[data-level="0"] { --charge:#db6852 }
+.energy-meter[data-level="1"] { --charge:#df9040 }
+.energy-meter[data-level="2"] { --charge:#cfad32 }
+.energy-meter>div { display:flex; gap:.2rem; margin:.35rem 0; border:2px solid var(--ink); border-radius:.45rem; padding:.18rem; width:8.3rem }
+.energy-meter i { flex:1; height:.65rem; border-radius:.13rem; background:var(--line) }
+.energy-meter i[data-lit=true] { background:var(--charge) }
+.energy-edit { display:grid; grid-template-columns:minmax(0,1fr); gap:.85rem; padding-top:.85rem; border-top:1px solid var(--line); min-width:0 }
+.sleep-energy .row { flex-wrap:wrap }
+.energy-edit label { display:grid; gap:.25rem; font-size:.85rem; font-weight:600; max-width:100% }
+.energy-edit :is(input,select) { width:10rem; max-width:100%; min-width:0 }
+.energy-preview { padding:1rem; border-radius:1rem; background:var(--tint); overflow-wrap:anywhere }
+.energy-preview>div { margin-top:.6rem }
+.energy-edit .lens { max-width:100%; flex-wrap:wrap }
+.energy-edit .lens button { white-space:normal; overflow-wrap:anywhere }
+.energy-preview p { margin-top:.25rem }
+.energy-edit [role=alert] { color:var(--hot); font-weight:600 }
+.nap-clock {
+  position:fixed; z-index:8; left:50%; translate:-50%; bottom:calc(var(--run-height,0px) + 1rem);
+  background:var(--card); color:var(--ink); display:flex; flex-wrap:wrap; gap:.8rem; align-items:center;
+  justify-content:center; width:max-content; max-width:94vw; border:2px solid var(--main);
+  padding:.5rem 1rem; border-radius:1rem; box-shadow:var(--shadow); font-variant-numeric:tabular-nums;
+}
+.nap-clock .me { height:3.3rem }
+.nap-clock[data-over=true] { background:#ffe39a; color:#231c36 }
+@media(max-width:860px) {
+  .nap-clock { bottom:calc(var(--run-height,0px) + var(--dock-height,4rem) + .75rem) }
+}
+@media(max-width:520px) {
+  .energy-head { gap:.65rem }
+  .energy-sky { width:5rem; height:6.5rem }
+  .energy-sky .standing { height:6.2rem }
+  .energy-meter { flex:1 1 100% }
+  .energy-meter>div { width:100% }
+  .energy-actions button { flex:1 1 8rem }
+}
+.energy-sky .pillow-clock {
+  position:absolute; width:1.55rem; height:1.55rem; top:.9rem; right:1.2rem;
+  background:#fff5d8; border:.15rem solid #f89c3e; border-radius:50%; transform:rotate(-12deg);
+}
+.pillow-clock::before,.pillow-clock::after { content:""; position:absolute; bottom:50%; left:47%; width:2px; height:38%; background:#34314f; transform-origin:bottom }
+.pillow-clock::after { transform:rotate(115deg); height:28% }
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=reduced]) .energy-sky[data-pose=tired] .standing { animation:energy-nod 7s ease-in-out infinite }
+  :root:not([data-motion=reduced]) .energy-sky[data-pose=stretch] .standing { animation:energy-stretch 1.5s ease-in-out }
+  :root:not([data-motion=reduced]) .energy-sky[data-pose=night] .me { animation:energy-lights 1s ease-out both }
+}
+@keyframes energy-nod { 65%,100% { rotate:0deg } 80% { rotate:8deg; translate:0 .25rem } }
+@keyframes energy-stretch { 50% { scale:1 1.04; rotate:-5deg } }
+@keyframes energy-lights { from { filter:brightness(1.2) } to { filter:brightness(.86) } }
+
+.stretch-arm { transform-origin:44px 89px }
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=reduced]) .energy-sky .stretch-arm { animation:morning-reach 1.6s ease-out both }
+}
+@keyframes morning-reach { from { rotate:-83deg } 65% { rotate:4deg } to { rotate:0deg } }
+/* Keep the reminder and toast separate, including when the reminder wraps on a phone. */
+body:has(.nap-clock) main { padding-bottom:calc(8rem + var(--nap-height,0px)) }
+body:has(.nap-clock) #toast { bottom:calc(var(--run-height,0px) + var(--nap-height,0px) + 1.5rem); z-index:9 }
+@media(max-width:860px) {
+  body:has(.nap-clock) main { padding-bottom:calc(15rem + env(safe-area-inset-bottom) + var(--nap-height,0px)) }
+  body:has(.nap-clock) #toast { bottom:calc(var(--run-height,0px) + var(--dock-height,4rem) + var(--nap-height,0px) + 1.25rem) }
+}
